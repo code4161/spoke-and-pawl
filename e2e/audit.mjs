@@ -64,7 +64,7 @@ async function audit(size, viewport, language) {
           return ratio < (size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5) ? [`${name(element)} ${ratio.toFixed(2)}`] : [];
         }),
         clipped: [...document.querySelectorAll('.aic-field-input')].filter((element) => shown(element) && element.scrollHeight > element.clientHeight + 2).length,
-        loud: [...document.querySelectorAll('button.quiet')].filter((element) => getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)').map(name),
+        loud: [...document.querySelectorAll('button.quiet, button.link')].filter((element) => getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)').map(name),
         headings: document.querySelectorAll('h1').length,
         unnamed: controls.filter((element) => !(element.textContent.trim() || element.getAttribute('aria-label') || element.title)).length,
       };

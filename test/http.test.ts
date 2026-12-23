@@ -208,3 +208,13 @@ test('the preview link always shows the assistant and leaves the comparison', as
   assert.equal(await counted(), before - 1);
   assert.equal((await (await serveVisit(post('/api/visit', {}, { cookie, 'x-real-ip': '10.9.9.9' }), everyone)).json()).arm, 'assistant', 'and it stays');
 });
+
+test('signing out closes the account and keeps the browser\'s own visitor id', async () => {
+  const { cookie } = await customer();
+  const left = cookieOf(await step('sign-out', {}, cookie));
+  const [before, after] = [cookie, left].map((value) => sessionOf(post('/', {}, { cookie: value }), run)!);
+  assert.equal(after!.role, 'visitor');
+  assert.equal(after!.visitor, before!.visitor);
+  assert.notEqual(after!.id, before!.id, 'the next account on this browser is another one');
+  assert.equal((await toolsFor({ cookie: left })).length, 2);
+});

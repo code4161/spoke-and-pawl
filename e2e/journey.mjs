@@ -46,7 +46,7 @@ async function visitor(arm, script) {
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
     protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
   await page.goto(`${BASE}/account`);
-  await page.getByRole('button', { name: 'Create an account with a passkey' }).click();
+  await page.getByRole('button', { name: 'Create my account' }).click();
   await page.getByText('You are signed in.').waitFor();
   return page;
 }
@@ -66,7 +66,10 @@ async function withoutAssistant() {
   await page.getByText('Ordered. The total is €29.00.').waitFor();
   assert.equal(await page.locator('[class*="aic-"]').count(), 0, 'the control group sees no assistant');
   await page.goto(`${BASE}/workshop`);
-  await page.locator(`.days input[value="${nextOpenDay(3)}"]`).check({ force: true });
+  await page.locator('.days label').first().waitFor();
+  const wanted = page.locator(`.days input[value="${nextOpenDay(3)}"]`);
+  if (await wanted.count() === 0) await page.locator('.month button').last().click();
+  await wanted.check({ force: true });
   await page.locator('.hours label').filter({ hasText: '10:00' }).locator('input').check({ force: true });
   await page.getByRole('button', { name: 'Book the bench' }).click();
   await page.getByText('Booked for').waitFor();
@@ -74,7 +77,18 @@ async function withoutAssistant() {
   await page.goto(`${BASE}/account`);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByText('No repairs booked.').waitFor();
-  return 'without the assistant: fit on the drawing, order, booking and its cancelling';
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+  await page.goto(`${BASE}/workshop`);
+  await page.locator('.hours label').filter({ hasText: '14:00' }).locator('input').check({ force: true });
+  await page.getByRole('link', { name: 'Create an account or sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL(`${BASE}/workshop`);
+  await page.getByLabel('What needs repair').waitFor();
+  assert.match(await page.locator('.hours :checked').inputValue(), /T14:00/, 'the chosen hour is kept');
+  await page.goto(`${BASE}/account`);
+  await page.getByText('1 × CH-11').waitFor();
+  return 'without the assistant: fit on the drawing, order, booking and its cancelling, sign out and in again';
 }
 
 async function withAssistant() {

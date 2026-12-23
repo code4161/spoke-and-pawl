@@ -1,5 +1,5 @@
 'use client';
-import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { startAuthentication } from '@simplewebauthn/browser';
 import type { ApprovalPolicy, CosignTicket } from '@tensorpass/aiconnect';
 import { AiChatInline, AiChatPage, AiChatPanel, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
 import { usePathname } from 'next/navigation';
@@ -126,34 +126,6 @@ export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'
     <div className={Floating === AiChatPanel ? 'docked' : undefined} onSubmitCapture={asked}>
       <Floating {...props} title={words.chat.popupTitle} launcherLabel={words.chat.launcher}
         onOpenChange={(open, { restored }) => { if (open && !restored) track('chat_opened'); }} />
-    </div>
-  );
-}
-
-export function PasskeyAccount() {
-  const { words } = useLanguage();
-  const visit = useVisit();
-  const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState(false);
-  const run = (work: () => Promise<unknown>) => async () => {
-    setBusy(true); setProblem('');
-    try { await work(); window.location.reload(); } catch (error) {
-      setProblem(wordsOf(words, error)); setBusy(false);
-    }
-  };
-  if (!visit) return <p>{words.accountOpening}</p>;
-  if (visit.signedIn) return <p className="signed-in">{words.signedIn}</p>;
-  return (
-    <div className="actions">
-      <button type="button" disabled={busy} onClick={run(async () => {
-        const optionsJSON = await send<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/passkey/register-options', {});
-        await send('/api/passkey/register', { response: await startRegistration({ optionsJSON }) });
-      })}>{words.createAccount}</button>
-      <button type="button" className="quiet" disabled={busy} onClick={run(async () => {
-        const optionsJSON = await send<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/api/passkey/sign-in-options', {});
-        await send('/api/passkey/sign-in', { response: await startAuthentication({ optionsJSON }) });
-      })}>{words.signIn}</button>
-      {problem ? <p role="alert">{problem}</p> : null}
     </div>
   );
 }

@@ -1,10 +1,13 @@
 'use client';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { CHOICES } from '@/domain/fit.ts';
-import { fill, partName, priceOf } from '@/i18n/locales.ts';
+import { fill, partName, priceOf, splitPath } from '@/i18n/locales.ts';
 import { BikeFigure } from './BikeFigure.tsx';
 import type { Known } from './BikeFigure.tsx';
+import { Calendar } from './Calendar.tsx';
+import type { Slot } from './Calendar.tsx';
 import { PartDrawing } from './drawings.tsx';
 import { To, useLanguage } from './Language.tsx';
 import { RepairNote } from './RepairNote.tsx';
@@ -28,8 +31,10 @@ function useSubmit(work: (form: FormData) => Promise<string>) {
 function NeedsAccount({ children }: { children: ReactNode }) {
   const visit = useVisit();
   const { words } = useLanguage();
+  const { path } = splitPath(usePathname());
   if (!visit) return null;
-  return visit.signedIn ? children : <p className="actions"><To href="/account">{words.needsAccount}</To></p>;
+  // The account page brings them back here.
+  return visit.signedIn ? children : <p><To className="button" href={`/account?next=${path}`}>{words.needsAccount}</To></p>;
 }
 
 export function FitChecker({ title, text }: { title: string; text: string }) {
@@ -89,7 +94,6 @@ export function OrderForm({ sku, stock }: { sku: string; stock: boolean }) {
   </form></NeedsAccount>;
 }
 
-interface Slot { slot: string; free: number }
 // The hours are the server's own, so a full bench shows as taken before anyone tries it.
 export function BookingForm() {
   const { locale, words } = useLanguage();
@@ -97,32 +101,35 @@ export function BookingForm() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const noteField = useRef<HTMLInputElement>(null);
   const [day, setDay] = useState('');
+  const [kept, setKept] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const load = useCallback(() => send<Slot[]>('/api/shop/slots', {}).then((all) => {
-    setSlots(all); setDay((current) => current || (all.find((one) => one.free > 0)?.slot.slice(0, 10) ?? ''));
+    // The hour chosen before a visit to the account page is still chosen after it.
+    const held = window.sessionStorage.getItem('slot'), open = all.find((one) => one.slot === held && one.free > 0) ?? all.find((one) => one.free > 0);
+    setKept(held); setSlots(all); setDay((current) => current || (open?.slot.slice(0, 10) ?? ''));
   }, (error: unknown) => setProblem(wordsOf(words, error))), [words]);
   useEffect(() => { if (ready) void load(); }, [ready, load]);
   const { onSubmit, busy, note } = useSubmit(async (form) => {
     const slot = String(form.get('slot') ?? '');
     if (!slot) throw new ShopError('bad_slot');
-    await send('/api/shop/book', { slot, note: String(form.get('note') ?? '') }).finally(load);
+    await send('/api/shop/book', { slot, note: String(form.get('note') ?? '') }).finally(() => { window.sessionStorage.removeItem('slot'); return load(); });
     return fill(words.booked, { day: slot.slice(0, 10), hour: slot.slice(11, 13) });
   });
-  const days = [...new Set(slots.map((one) => one.slot.slice(0, 10)))];
-  const name = (date: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(date));
+  const chosen = day && new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day));
   return <form className="booking" onSubmit={onSubmit}>
-    <fieldset><legend>{words.pickDay}</legend><div className="days">{days.map((date) => (
-      <label key={date}><input type="radio" name="day" value={date} checked={date === day} onChange={() => setDay(date)} />
-        <span><small>{name(date, { weekday: 'short' })}</small><b>{name(date, { day: 'numeric' })}</b><small>{name(date, { month: 'short' })}</small></span></label>))}</div></fieldset>
-    <fieldset><legend>{words.pickHour}</legend><div className="hours">{slots.filter((one) => one.slot.startsWith(day) && day).map((one) => (
-      <label key={one.slot}><input type="radio" name="slot" value={one.slot} disabled={one.free === 0} />
-        <span><b><bdi>{one.slot.slice(11, 16)}</bdi></b><small>{one.free === 0 ? words.benchFull : fill(words.benches, { n: one.free })}</small></span></label>))}</div></fieldset>
-    <NeedsAccount>
-      <label className="wide">{words.repair}<input ref={noteField} name="note" maxLength={300} /></label>
-      <RepairNote field={noteField} />
-      <button type="submit" disabled={busy}>{words.bookButton}</button>
-    </NeedsAccount>{note}{problem ? <p role="alert">{problem}</p> : null}
+    <fieldset><legend className="unseen">{words.pickDay}</legend><Calendar slots={slots} day={day} onDay={setDay} /></fieldset>
+    <div className="bench">
+      <h2>{chosen}</h2>
+      <fieldset><legend>{words.pickHour}</legend><div className="hours">{slots.filter((one) => day && one.slot.startsWith(day)).map((one) => (
+        <label key={one.slot}><input type="radio" name="slot" value={one.slot} disabled={one.free === 0} defaultChecked={one.slot === kept}
+            onChange={() => window.sessionStorage.setItem('slot', one.slot)} />
+          <span><b><bdi>{one.slot.slice(11, 16)}</bdi></b><small>{one.free === 0 ? words.benchFull : fill(words.benches, { n: one.free })}</small></span></label>))}</div></fieldset>
+      <NeedsAccount>
+        <label className="wide">{words.repair}<input ref={noteField} name="note" maxLength={300} /></label>
+        <RepairNote field={noteField} />
+        <button type="submit" disabled={busy}>{words.bookButton}</button>
+      </NeedsAccount>{note}{problem ? <p role="alert">{problem}</p> : null}
+    </div>
   </form>;
 }
 

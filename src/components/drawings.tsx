@@ -141,3 +141,19 @@ export function MeasureDrawing({ property }: { property: string }) {
 export function Mark() {
   return <svg className="mark-logo" viewBox="-32 -32 64 64" aria-hidden="true"><path d={sprocketPath(13)} className="ink" transform="scale(.98)" /><circle r={13} className="hole" /><path d="M4 -8L27 -27L22 -6Z" className="accent" /></svg>;
 }
+
+// The account's picture: a key whose head is a 36 tooth chainring round a fingerprint, with the shop's red pawl on its bit.
+const RIDGES = [9, 17, 25, 33, 41];
+export function PasskeyDrawing() {
+  return (
+    <svg className="passkey" viewBox="-100 -92 420 184" aria-hidden="true">
+      <path className="ink" d="M70 -13H296L308 0L296 13H70Z" />
+      <path className="ink" d="M206 10H222V44H206Z M232 10H248V34H232Z M282 10H296V38H282Z" />
+      <path className="accent" d="M254 10H276L265 50Z" />
+      <path className="ink" d="M84 -21H98V21H84Z" />
+      <path className="ink" d={sprocketPath(36)} />
+      <circle r={58} className="face" />
+      {RIDGES.map((r, i) => <path key={r} className="ridge" d={`M${-r} ${i % 2 ? 30 - r * .35 : 34 - r * .3}V0A${r} ${r} 0 0 1 ${r} 0V${i % 2 ? 36 - r * .3 : 24 - r * .35}`} />)}
+    </svg>
+  );
+}

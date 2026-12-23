@@ -106,6 +106,9 @@ const STEPS: Record<string, Step> = {
     const id = await confirm(run.db, siteOf(run), session.id, 'sign-in', body.response as AuthenticationResponseJSON);
     return id ? signIn(id, session.visitor, run) : refuse(403, 'passkey_refused');
   },
+  // A new id, so an account made after this one is another person's. The visitor id stays with the browser.
+  'sign-out': async (_body, session, run) => Response.json({ signedIn: false },
+    { headers: { 'Set-Cookie': cookieFor(fresh(crypto.randomUUID(), 'visitor', session.visitor), run) } }),
   'approve-options': async (body, session, run) => {
     const call = callOf(body.call);
     if (!call || session.role !== 'customer') return refuse(403, 'signed_out');
