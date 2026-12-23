@@ -3,8 +3,8 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { Pool } from 'pg';
-import type { Database, Queryable } from '../db/database.ts';
+import type { Database } from '../db/database.ts';
+import { pooled } from '../db/pool.ts';
 import { SCHEMA } from '../db/schema.ts';
 import { seed } from '../domain/catalog.ts';
 
@@ -28,28 +28,6 @@ export function shareOf(value: string | undefined): number {
   const share = value ? Number(value) : 0.2;
   if (!(share >= 0 && share <= 1)) throw new Error('CONTROL_SHARE is a number from 0 to 1.');
   return share;
-}
-function pooled(url: string): Database {
-  const pool = new Pool({ connectionString: url, max: 5 });
-  const on = (client: { query: Pool['query'] }): Queryable => ({
-    query: async <T>(sql: string, params: unknown[] = []) => ({ rows: (await client.query(sql, params)).rows as T[] }) });
-  return {
-    ...on(pool),
-    async transaction(work) {
-      const client = await pool.connect();
-      try {
-        await client.query('begin');
-        const result = await work(on(client as unknown as { query: Pool['query'] }));
-        await client.query('commit');
-        return result;
-      } catch (error) {
-        await client.query('rollback');
-        throw error;
-      } finally {
-        client.release();
-      }
-    },
-  };
 }
 async function start(): Promise<Runtime> {
   const url = setting('DATABASE_URL');

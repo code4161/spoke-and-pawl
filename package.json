@@ -8,6 +8,8 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
+    "test:postgres": "sh scripts/test-postgres.sh",
+    "setup-db": "node scripts/setup-db.ts",
     "typecheck": "tsc --noEmit",
     "dev": "next dev -p 4610",
     "build": "next build",
