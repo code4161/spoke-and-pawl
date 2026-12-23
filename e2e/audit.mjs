@@ -18,10 +18,16 @@ async function audit(size, viewport, language) {
   // Test pages send TensorPass no visits, which would count as real ones and meet its limit.
   await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   // The assistant's group is fixed here so its pages are always the ones audited.
-  await context.route('**/api/visit', async (route) => {
-    // Asked for as a preview, so a run against the live shop never counts in its results.
-    const response = await route.fetch({ postData: '{"preview":true}', maxRetries: 2 });
-    await route.fulfill({ response, json: { ...await response.json(), arm: 'assistant' } });
+  const visits = new Map();
+  await context.route('**/api/visit', (route) => {
+    const visit = (async () => {
+      // Asked for as a preview, so a run against the live shop never counts in its results.
+      const response = await route.fetch({ postData: '{"preview":true}', maxRetries: 2 });
+      await route.fulfill({ response, json: { ...await response.json(), arm: 'assistant' } });
+    })();
+    const page = route.request().frame().page();
+    visits.set(page, [...visits.get(page) ?? [], visit]);
+    return visit;
   });
   await Promise.all(PAGES.filter((path) => path !== '/club' || language === 'en').map((path) => (language === 'en' ? path : `/${language}${path === '/' ? '' : path}`)).map(async (path) => {
     const page = await context.newPage();
@@ -32,7 +38,10 @@ async function audit(size, viewport, language) {
     await page.goto(BASE + path);
     // The partner page's script comes after the page, and its warnings with it.
     if (path === '/club') await page.locator('.aic-field-input').waitFor({ timeout: 15_000 });
-    await page.waitForTimeout(2500);
+    // The assistant appears once the visit is answered, which can take longer on the live shop.
+    await page.waitForTimeout(500);
+    await Promise.all(visits.get(page) ?? []);
+    await page.waitForTimeout(2000);
     const seen = await page.evaluate(() => {
       const shown = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
       const name = (element) => `${element.tagName.toLowerCase()} "${(element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 40)}"`;
