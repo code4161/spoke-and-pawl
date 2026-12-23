@@ -17,6 +17,7 @@ test('one failed rule settles it even with another unknown', () => {
   const result = checkFit(cassette, { speeds: 10 });
   assert.equal(result.verdict, 'does_not_fit');
   assert.deepEqual(result.measureNext, []);
+  assert.deepEqual(result.checks.map((check) => check.property), ['speeds'], 'an open check is no reason to measure');
 });
 test('a part with no rules never claims to fit', () => assert.equal(checkFit([], { speeds: 11 }).verdict, 'unknown'));
 test('a number sent as text does not pass a size rule', () => {

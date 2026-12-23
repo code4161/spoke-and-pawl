@@ -38,11 +38,12 @@ function checkRule(rule: Rule, bike: Bike): Check {
   return { property: rule.property, wanted, found, result: holds ? 'pass' : 'fail' };
 }
 
-// One failed check settles it. A part with no rules is unknown, since nothing shows that it fits.
+// One failed check settles it, so the open ones are left out: nobody should measure a bike for a part already ruled
+// out. A part with no rules is unknown, since nothing shows that it fits.
 export function checkFit(rules: readonly Rule[], bike: Bike): FitResult {
   const checks = rules.map((rule) => checkRule(rule, bike));
   const missing = checks.filter((check) => check.result === 'unknown');
   const failed = checks.some((check) => check.result === 'fail');
   const verdict = failed ? 'does_not_fit' : missing.length > 0 || checks.length === 0 ? 'unknown' : 'fits';
-  return { verdict, checks, measureNext: failed ? [] : missing.map((check) => PROPERTIES[check.property]) };
+  return { verdict, checks: failed ? checks.filter((check) => check.result !== 'unknown') : checks, measureNext: failed ? [] : missing.map((check) => PROPERTIES[check.property]) };
 }

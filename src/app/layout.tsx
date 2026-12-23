@@ -24,6 +24,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const { locale, words } = await language();
   return (
     <html lang={locale} dir={directionOf(locale)}>
+      <head><link rel="mcp" type="application/mcp-server-card+json" href="/api/mcp/server-card" /></head>
       <body>
         <Shop locale={locale} words={words}>
           <p className="notice">{words.notice}</p>
