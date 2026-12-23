@@ -10,6 +10,12 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 C
 const browser = await chromium.launch({ channel: 'chrome' });
 const faults = [];
 
+// A connection that never opens is tried again, as a visitor would. An answer with an error status is still a fault.
+async function again(work) {
+  for (let tries = 1; ; tries += 1) {
+    try { return await work(); } catch (error) { if (tries === 3 || !/Timeout|net::|ECONN|socket/i.test(String(error))) throw error; }
+  }
+}
 let visitors = 0;
 async function audit(size, viewport, language) {
   // Each run is a visitor with an address of its own, as the host would report it, so they do not share one limit.
@@ -22,7 +28,7 @@ async function audit(size, viewport, language) {
   await context.route('**/api/visit', (route) => {
     const visit = (async () => {
       // Asked for as a preview, so a run against the live shop never counts in its results.
-      const response = await route.fetch({ postData: '{"preview":true}', maxRetries: 2 });
+      const response = await again(() => route.fetch({ postData: '{"preview":true}', maxRetries: 2, timeout: 10_000 }));
       await route.fulfill({ response, json: { ...await response.json(), arm: 'assistant' } });
     })();
     const page = route.request().frame().page();
@@ -35,9 +41,9 @@ async function audit(size, viewport, language) {
     page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) fault(`console ${message.text().slice(0, 240)}`); });
     page.on('response', (response) => { if (response.status() >= 400) fault(`${response.status()} ${response.url().slice(0, 120)}`); });
     page.on('pageerror', (error) => fault(`error ${error.message}`));
-    await page.goto(BASE + path);
+    await again(() => page.goto(BASE + path, { timeout: 20_000 }));
     // The partner page's script comes after the page, and its warnings with it.
-    if (path === '/club') await page.locator('.aic-field-input').waitFor({ timeout: 15_000 });
+    if (path === '/club') await again(() => page.locator('.aic-field-input').waitFor({ timeout: 15_000 }).catch(async (error) => { await page.reload(); throw error; }));
     // The assistant appears once the visit is answered, which can take longer on the live shop.
     await page.waitForTimeout(500);
     await Promise.all(visits.get(page) ?? []);
