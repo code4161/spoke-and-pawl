@@ -2,7 +2,7 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { AiConnect } from '@tensorpass/aiconnect';
 import type { ApprovalPolicy, CosignTicket } from '@tensorpass/aiconnect';
-import { AiChatInline, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
+import { AiChatInline, AiChatPage, AiChatPanel, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -98,7 +98,7 @@ const shared = {
 };
 
 // The control group sees the shop without the assistant, which is what the comparison measures.
-export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'; about?: string }) {
+export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search' | 'page'; about?: string }) {
   const visit = useVisit();
   const { path } = splitPath(usePathname());
   const { words } = useLanguage();
@@ -109,10 +109,13 @@ export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'
   const props = about ? { ...worded, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : worded;
   const asked = () => track('question_sent');
   if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} guards={searchPolicy} /></section>;
+  if (form === 'page') return <div onSubmitCapture={asked}><AiChatPage {...props} title={words.chat.inlineTitle} launcherLabel={words.fullScreen} /></div>;
   if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title={words.chat.inlineTitle} /></div>;
+  // Beside the calendar and the orders the chat docks at the edge, so both stay in view. Elsewhere it floats.
+  const Floating = path === '/workshop' || path === '/account' ? AiChatPanel : AiChatPopup;
   return (
-    <div onSubmitCapture={asked}>
-      <AiChatPopup {...props} title={words.chat.popupTitle} launcherLabel={words.chat.launcher}
+    <div className={Floating === AiChatPanel ? 'docked' : undefined} onSubmitCapture={asked}>
+      <Floating {...props} title={words.chat.popupTitle} launcherLabel={words.chat.launcher}
         onOpenChange={(open, { restored }) => { if (open && !restored) track('chat_opened'); }} />
     </div>
   );

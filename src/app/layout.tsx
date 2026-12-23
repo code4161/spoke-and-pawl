@@ -43,7 +43,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             <LanguageLinks />
           </header>
           <main>{children}</main>
-          <footer><p><strong>Spoke &amp; Pawl</strong>{words.footer}</p><nav aria-label={words.askTitle}><To href="/ask">{words.askTitle}</To><To href="/results">{words.results}</To></nav></footer>
+          <footer><p><strong>Spoke &amp; Pawl</strong>{words.footer}</p><nav aria-label={words.askTitle}><To href="/ask">{words.askTitle}</To><To href="/results">{words.results}</To><a href="/club" hrefLang="en">{words.club}</a></nav></footer>
           <Assistant form="popup" />
         </Shop>
       </body>

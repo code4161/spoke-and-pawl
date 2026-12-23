@@ -11,8 +11,8 @@
     "test:postgres": "sh scripts/test-postgres.sh",
     "setup-db": "node scripts/setup-db.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "next dev -p 4610",
-    "build": "next build",
+    "dev": "node scripts/copy-elements.mjs && next dev -p 4610",
+    "build": "node scripts/copy-elements.mjs && next build",
     "start": "next start -p 4610"
   },
   "dependencies": {
@@ -21,8 +21,10 @@
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
     "@tensorpass/aiconnect": "0.1.26",
+    "@tensorpass/aiconnect-elements": "0.1.26",
     "@tensorpass/aiconnect-react": "0.1.26",
     "next": "16.5.3",
+    "openai": "7.73.0",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -11,7 +11,7 @@ export function AskPage() {
   const { words } = useLanguage();
   return (
     <div className="duo">
-      {arm === 'assistant' ? <Assistant form="inline" /> : null}
+      {arm === 'assistant' ? <div className="ask-chat"><Assistant form="inline" /><Assistant form="page" /></div> : null}
       <section><h2>{words.measureTitle}</h2>
       <dl className="measures">{(Object.keys(PROPERTIES) as Property[]).filter((name) => name !== 'padShape').map((name) => (
         <div key={name}><MeasureDrawing property={name} /><dt>{words.labels[name]}</dt><dd>{words.measure[name]}</dd></div>))}</dl></section>

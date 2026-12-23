@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 
 const BASE = 'http://localhost:4610', SHOTS = process.argv[2] ?? 'test-results';
 mkdirSync(SHOTS, { recursive: true });
-const PAGES = ['/', '/parts', '/parts/CS-HG11R', '/ask', '/workshop', '/account', '/staff', '/results'];
+const PAGES = ['/', '/parts', '/parts/CS-HG11R', '/ask', '/workshop', '/account', '/staff', '/results', '/club'];
 const LANGUAGES = { en: 'ltr', fr: 'ltr', he: 'rtl', ar: 'rtl', zh: 'ltr' };
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36';
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -22,7 +22,7 @@ async function audit(size, viewport, language) {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), arm: 'assistant' } });
   });
-  await Promise.all(PAGES.map((path) => (language === 'en' ? path : `/${language}${path === '/' ? '' : path}`)).map(async (path) => {
+  await Promise.all(PAGES.filter((path) => path !== '/club' || language === 'en').map((path) => (language === 'en' ? path : `/${language}${path === '/' ? '' : path}`)).map(async (path) => {
     const page = await context.newPage();
     const fault = (text) => faults.push(`${size} ${path}: ${text}`);
     page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) fault(`console ${message.text().slice(0, 240)}`); });
@@ -60,6 +60,8 @@ async function audit(size, viewport, language) {
           const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(style.fontSize);
           return ratio < (size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5) ? [`${name(element)} ${ratio.toFixed(2)}`] : [];
         }),
+        clipped: [...document.querySelectorAll('.aic-field-input')].filter((element) => shown(element) && element.scrollHeight > element.clientHeight + 2).length,
+        loud: [...document.querySelectorAll('button.quiet')].filter((element) => getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)').map(name),
         headings: document.querySelectorAll('h1').length,
         unnamed: controls.filter((element) => !(element.textContent.trim() || element.getAttribute('aria-label') || element.title)).length,
       };
@@ -68,6 +70,8 @@ async function audit(size, viewport, language) {
     if (seen.module && seen.module !== LANGUAGES[language]) fault(`the assistant reads ${seen.module}`);
     for (const item of seen.flipped) fault(`size drawn backwards: ${item}`);
     for (const item of seen.faint) fault(`faint text ${item}`);
+    if (seen.clipped) fault('the question hint is cut off');
+    for (const item of seen.loud) fault(`second choice drawn as the first: ${item}`);
     if (seen.wide > 0) fault(`scrolls sideways by ${seen.wide}px`);
     if (seen.headings !== 1) fault(`${seen.headings} main headings`);
     if (seen.unnamed) fault(`${seen.unnamed} controls without a name`);

@@ -17,4 +17,10 @@ function steady<T>(value: T): T {
   if (Array.isArray(value)) return value.map(steady) as T;
   return Object.fromEntries(Object.entries(value as object).map(([key, inner]) => [key, steady(inner)])) as T;
 }
-export const MESSAGES: Record<Locale, Words> = { en, fr, he, ar: steady(ar), zh };
+// A size such as 28-622 stays on one line.
+function joined<T>(value: T): T {
+  if (typeof value === 'string') return value.replace(/(\d)-(?=\d)/g, '$1-\u2060') as T;
+  if (Array.isArray(value)) return value.map(joined) as T;
+  return Object.fromEntries(Object.entries(value as object).map(([key, inner]) => [key, joined(inner)])) as T;
+}
+export const MESSAGES: Record<Locale, Words> = { en: joined(en), fr: joined(fr), he: joined(he), ar: joined(steady(ar)), zh: joined(zh) };

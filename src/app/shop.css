@@ -57,7 +57,7 @@ input:not([type=radio], [class*=aic]), select { width: 100%; min-height: 48px; p
 input:not([class*=aic])::placeholder { color: #6d8580; } input:not([type=radio], [class*=aic]):hover, select:hover { border-color: var(--ink); }
 main button:not([class*=aic]):not(.bike button), .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .6rem 1.4rem; border: 2px solid var(--signal); border-radius: 6px; background: var(--signal); color: var(--white); font: 700 1.0625rem/1.2 var(--font); text-decoration: none; }
 main button:not([class*=aic]):not(.bike button):hover:enabled, .button:hover { background: var(--ink); border-color: var(--ink); color: var(--white); }
-main button.quiet:not([class*=aic]) { background: transparent; border-color: var(--ink); color: var(--ink); } button:disabled { opacity: .5; }
+main button.quiet:not([class*=aic]):not(.bike button) { background: transparent; border-color: var(--ink); color: var(--ink); } button:disabled { opacity: .5; }
 .actions { display: flex; flex-wrap: wrap; align-items: end; gap: .9rem 1.25rem; } .actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; } .actions label { display: grid; gap: .35rem; }
 .actions input[type=number] { width: 6rem; }
 
@@ -76,6 +76,10 @@ main button.quiet:not([class*=aic]) { background: transparent; border-color: var
 .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.75rem 2.5rem; width: 100%; } .measures > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .2rem 1.1rem; align-content: start; } .measures .drawing { grid-row: 1 / 3; background: var(--mist); border-radius: 8px; padding: .5rem; }
 .measures dt { font-weight: 700; align-self: end; line-height: 1.3; } .measures dd { color: var(--soft); line-height: 1.45; }
 
+/* The docked chat keeps its button at the corner and, on a wide screen, moves the page over instead of covering it. */
+.docked > .aic-launcher { position: fixed; z-index: 20; inset-block-end: 20px; inset-inline-end: 20px; }
+@media (min-width: 1100px) { body:has(.aic-panel:not([hidden])) { padding-inline-end: 420px; } }
+.ask-chat { display: grid; gap: 1rem; } .note-help { display: grid; gap: .75rem; justify-items: start; } .note-help > div { display: grid; gap: .75rem; justify-items: start; max-width: 32rem; padding: 1rem; background: var(--mist); border-radius: 6px; } .note-help p { font-weight: 400; }
 .ask-band > div { width: 100%; max-width: 52rem; }
 .proof { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: center; } .proof > div { display: grid; gap: 1.1rem; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: .7rem 1.5rem .7rem 0; text-align: start; vertical-align: baseline; border-bottom: 1px solid var(--line); } [dir=rtl] :is(th, td) { padding: .7rem 0 .7rem 1.5rem; } thead :is(th, td) { font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); }

@@ -7,6 +7,7 @@ import { BikeFigure } from './BikeFigure.tsx';
 import type { Known } from './BikeFigure.tsx';
 import { PartDrawing } from './drawings.tsx';
 import { To, useLanguage } from './Language.tsx';
+import { RepairNote } from './RepairNote.tsx';
 import { PartCards } from './PartCards.tsx';
 import type { Shown } from './PartCards.tsx';
 import { confirmCall, send, ShopError, useVisit, wordsOf } from './Shop.tsx';
@@ -94,6 +95,7 @@ export function BookingForm() {
   const { locale, words } = useLanguage();
   const ready = useVisit() !== null;
   const [slots, setSlots] = useState<Slot[]>([]);
+  const noteField = useRef<HTMLInputElement>(null);
   const [day, setDay] = useState('');
   const [problem, setProblem] = useState('');
   const load = useCallback(() => send<Slot[]>('/api/shop/slots', {}).then((all) => {
@@ -117,7 +119,8 @@ export function BookingForm() {
       <label key={one.slot}><input type="radio" name="slot" value={one.slot} disabled={one.free === 0} />
         <span><b><bdi>{one.slot.slice(11, 16)}</bdi></b><small>{one.free === 0 ? words.benchFull : fill(words.benches, { n: one.free })}</small></span></label>))}</div></fieldset>
     <NeedsAccount>
-      <label className="wide">{words.repair}<input name="note" maxLength={300} /></label>
+      <label className="wide">{words.repair}<input ref={noteField} name="note" maxLength={300} /></label>
+      <RepairNote field={noteField} />
       <button type="submit" disabled={busy}>{words.bookButton}</button>
     </NeedsAccount>{note}{problem ? <p role="alert">{problem}</p> : null}
   </form>;

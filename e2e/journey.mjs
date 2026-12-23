@@ -47,7 +47,7 @@ async function visitor(arm, script) {
   return page;
 }
 const ordersOf = (page) => page.evaluate(async () => (await fetch('/api/shop/orders', { method: 'POST', body: '{}' })).json());
-const ask = async (page, question) => { const box = page.locator('.aic-field-input'); await box.fill(question); await box.press('Enter'); };
+const ask = async (page, question) => { const box = page.locator('.aic-field-input:visible'); await box.fill(question); await box.press('Enter'); };
 const nextOpenDay = (ahead) => { const day = new Date(Date.now() + ahead * 86_400_000); if (day.getUTCDay() === 0) day.setUTCDate(day.getUTCDate() + 1); return day.toISOString().slice(0, 10); };
 
 async function withoutAssistant() {
@@ -129,8 +129,34 @@ async function searchInHebrew() {
   await page.getByText('Cette page n’existe pas.').waitFor();
   return 'in Hebrew and French: AI search with the fit card, search by local name, language links';
 }
+// The other ways in: the docked panel, the full page, the OpenAI SDK through the wallet, and the page without React.
+async function otherForms() {
+  const page = await visitor('assistant', [{ when: 'worn', call: { name: 'check_fit', arguments: { sku: 'CH-11', bike: { speeds: 11 } } } }]);
+  await page.goto(`${BASE}/workshop`);
+  await page.locator('.aic-panel').waitFor({ state: 'attached' });
+  const field = page.getByLabel('What needs repair');
+  await field.fill('it goes crunch when i pedal');
+  await page.getByRole('button', { name: 'Write it for the mechanic' }).click();
+  await page.locator('.note-help [role=status]').getByText('crunch').waitFor();
+  assert.equal(await field.inputValue(), 'it goes crunch when i pedal', 'the rider\'s words stay until they choose');
+  await page.getByRole('button', { name: 'Use this text' }).click();
+  assert.match(await field.inputValue(), /^Result: /);
+  await page.goto(`${BASE}/ask`);
+  await page.getByRole('button', { name: 'Open in full screen' }).click();
+  await page.getByRole('dialog', { name: 'Ask about the fit' }).waitFor();
+  await page.goto(`${BASE}/club`);
+  const club = page.locator('aiconnect-chat .aic-field-input');
+  await club.fill('My chain is worn');
+  await club.press('Enter');
+  await page.locator('aiconnect-chat .aic-answer').filter({ hasText: 'fits' }).first().waitFor();
+  const control = await visitor('control');
+  await control.goto(`${BASE}/club`);
+  await control.waitForTimeout(800);
+  assert.equal(await control.locator('aiconnect-chat').count(), 0, 'the control group meets no assistant on the club page');
+  return 'panel, full page, repair note through the OpenAI SDK, and the page without React';
+}
 let failed = false;
-for (const result of await Promise.allSettled([withoutAssistant(), withAssistant(), searchInHebrew()])) {
+for (const result of await Promise.allSettled([withoutAssistant(), withAssistant(), searchInHebrew(), otherForms()])) {
   if (result.status === 'fulfilled') console.log('PASS', result.value);
   else { failed = true; console.log('FAIL', String(result.reason.stack ?? result.reason).slice(0, 1500)); }
 }
