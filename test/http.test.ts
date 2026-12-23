@@ -7,6 +7,7 @@ import type { Database } from '../src/db/database.ts';
 import { SCHEMA } from '../src/db/schema.ts';
 import { seed } from '../src/domain/catalog.ts';
 import { cookieFor, serveMcp, servePasskey, serveRefund, serveTrack, serveVisit, sessionOf } from '../src/server/http.ts';
+import { shareOf } from '../src/server/runtime.ts';
 import type { Runtime } from '../src/server/runtime.ts';
 
 const ORIGIN = 'http://localhost:4610';
@@ -17,7 +18,7 @@ before(async () => {
   await lite.exec(SCHEMA);
   const db = lite as unknown as Database;
   await seed(db);
-  run = { db, siteUrl: ORIGIN, sessionKey: randomBytes(32), approvalKey: randomBytes(32), armKey: randomBytes(32), staffCode: 'right-code' };
+  run = { db, siteUrl: ORIGIN, sessionKey: randomBytes(32), approvalKey: randomBytes(32), armKey: randomBytes(32), staffCode: 'right-code', controlShare: 0.2 };
 });
 after(() => lite.close());
 
@@ -98,6 +99,10 @@ test('a large body, a GET and a burst are refused', async () => {
   const codes = await Promise.all(Array.from({ length: 65 }, async () =>
     (await serveMcp(post('/api/mcp', rpc('tools/list')), run)).status));
   assert.equal(codes.filter((code) => code === 429).length, 6);
+});
+test('the control share is a number from 0 to 1', () => {
+  assert.deepEqual([shareOf(undefined), shareOf('0'), shareOf('0.5')], [0.2, 0, 0.5]);
+  for (const wrong of ['2', '-1', 'none']) assert.throws(() => shareOf(wrong));
 });
 test('a bot is not counted as a visitor', async () => {
   caller += 1;

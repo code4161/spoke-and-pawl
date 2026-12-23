@@ -11,6 +11,8 @@ const faults = [];
 
 async function audit(size, viewport) {
   const context = await browser.newContext({ viewport, userAgent: UA, hasTouch: size === 'phone' });
+  // Test pages send TensorPass no visits, which would count as real ones and meet its limit.
+  await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   // The assistant's group is fixed here so its pages are always the ones audited.
   await context.route('**/api/visit', async (route) => {
     const response = await route.fetch();
@@ -20,6 +22,7 @@ async function audit(size, viewport) {
     const page = await context.newPage();
     const fault = (text) => faults.push(`${size} ${path}: ${text}`);
     page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) fault(`console ${message.text().slice(0, 240)}`); });
+    page.on('response', (response) => { if (response.status() >= 400) fault(`${response.status()} ${response.url().slice(0, 120)}`); });
     page.on('pageerror', (error) => fault(`error ${error.message}`));
     await page.goto(BASE + path);
     await page.waitForTimeout(2500);

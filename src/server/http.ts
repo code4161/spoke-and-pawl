@@ -76,7 +76,7 @@ export async function serveVisit(request: Request, run: Runtime): Promise<Respon
   const limit = await takeRequest(run.db, `visit:${addressOf(request)}`, 60);
   if (!limit.ok) return refuse(429, 'Too many requests.', { 'Retry-After': String(limit.retryAfterSeconds) });
   const session = sessionOf(request, run) ?? fresh(crypto.randomUUID(), 'visitor');
-  const arm = await assign(run.db, session.visitor, run.armKey);
+  const arm = await assign(run.db, session.visitor, run.armKey, run.controlShare);
   return Response.json({ arm, signedIn: session.role === 'customer', staff: session.role === 'staff' }, { headers: { 'Set-Cookie': cookieFor(session, run) } });
 }
 

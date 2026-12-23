@@ -9,6 +9,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 async function visitor(arm, script) {
   const context = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 900 } });
+  // Test pages send TensorPass no visits, which would count as real ones and meet its limit.
+  await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   await context.route('**/api/visit', async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), arm } });

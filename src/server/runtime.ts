@@ -8,7 +8,7 @@ import type { Database, Queryable } from '../db/database.ts';
 import { SCHEMA } from '../db/schema.ts';
 import { seed } from '../domain/catalog.ts';
 
-export interface Runtime { db: Database; siteUrl: string; sessionKey: Buffer; approvalKey: Buffer; armKey: Buffer; staffCode: string | undefined }
+export interface Runtime { db: Database; siteUrl: string; sessionKey: Buffer; approvalKey: Buffer; armKey: Buffer; staffCode: string | undefined; controlShare: number }
 
 function setting(name: string): string | undefined {
   const value = process.env[name];
@@ -22,6 +22,12 @@ function keyOf(name: string): Buffer {
   const key = value ? Buffer.from(value, 'base64') : randomBytes(32);
   if (key.length < 32) throw new Error(`${name} needs 32 bytes in base64.`);
   return key;
+}
+// The share of visitors who see the shop without the assistant.
+export function shareOf(value: string | undefined): number {
+  const share = value ? Number(value) : 0.2;
+  if (!(share >= 0 && share <= 1)) throw new Error('CONTROL_SHARE is a number from 0 to 1.');
+  return share;
 }
 function pooled(url: string): Database {
   const pool = new Pool({ connectionString: url, max: 5 });
@@ -59,7 +65,7 @@ async function start(): Promise<Runtime> {
   }
   return {
     db, siteUrl: setting('SITE_URL') ?? 'http://localhost:4610',
-    sessionKey: keyOf('SESSION_KEY'), approvalKey: keyOf('APPROVAL_KEY'), armKey: keyOf('ARM_KEY'), staffCode: setting('STAFF_CODE'),
+    sessionKey: keyOf('SESSION_KEY'), approvalKey: keyOf('APPROVAL_KEY'), armKey: keyOf('ARM_KEY'), staffCode: setting('STAFF_CODE'), controlShare: shareOf(process.env.CONTROL_SHARE),
   };
 }
 const held = globalThis as unknown as { shopRuntime?: Promise<Runtime> };
