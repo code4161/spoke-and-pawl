@@ -19,7 +19,8 @@ async function audit(size, viewport, language) {
   await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   // The assistant's group is fixed here so its pages are always the ones audited.
   await context.route('**/api/visit', async (route) => {
-    const response = await route.fetch();
+    // Asked for as a preview, so a run against the live shop never counts in its results.
+    const response = await route.fetch({ postData: '{"preview":true}', maxRetries: 2 });
     await route.fulfill({ response, json: { ...await response.json(), arm: 'assistant' } });
   });
   await Promise.all(PAGES.filter((path) => path !== '/club' || language === 'en').map((path) => (language === 'en' ? path : `/${language}${path === '/' ? '' : path}`)).map(async (path) => {
@@ -87,9 +88,17 @@ async function audit(size, viewport, language) {
   }));
   await context.close();
 }
-for (const group of [['en', 'he', 'zh'], ['fr', 'ar']]) {
-  await Promise.all(group.flatMap((language) => [
-    audit('desktop', { width: 1280, height: 800 }, language), audit('phone', { width: 390, height: 844 }, language)]));
+const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
+if (process.env.SHOP_URL?.startsWith('https:')) {
+  // The live shop sees one address here and allows it 60 requests a minute, so the runs take turns.
+  for (const language of Object.keys(LANGUAGES)) {
+    await Promise.all(Object.entries(SIZES).map(([size, viewport]) => audit(size, viewport, language)));
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+  }
+} else {
+  for (const group of [['en', 'he', 'zh'], ['fr', 'ar']]) {
+    await Promise.all(group.flatMap((language) => Object.entries(SIZES).map(([size, viewport]) => audit(size, viewport, language))));
+  }
 }
 await browser.close();
 console.log(faults.length ? [...new Set(faults)].join('\n') : 'No faults.');

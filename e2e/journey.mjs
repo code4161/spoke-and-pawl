@@ -17,7 +17,8 @@ async function visitor(arm, script) {
   // Test pages send TensorPass no visits, which would count as real ones and meet its limit.
   await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   await context.route('**/api/visit', async (route) => {
-    const response = await route.fetch();
+    // Asked for as a preview, so a run against the live shop never counts in its results.
+    const response = await route.fetch({ postData: '{"preview":true}', maxRetries: 2 });
     await route.fulfill({ response, json: { ...await response.json(), arm } });
   });
   if (script) {
@@ -107,7 +108,7 @@ async function withAssistant() {
   const staff = await browser.newPage({ userAgent: UA });
   await staff.goto(`${BASE}/staff`);
   await staff.waitForTimeout(500);
-  await staff.getByLabel('Staff code').fill('local-desk');
+  await staff.getByLabel('Staff code').fill(process.env.STAFF_CODE ?? 'local-desk');
   await staff.getByRole('button', { name: 'Open the desk' }).click();
   await staff.getByRole('listitem').filter({ hasText: '2 × CH-12' }).first().getByRole('button', { name: 'Refund' }).click();
   await staff.waitForTimeout(800);
