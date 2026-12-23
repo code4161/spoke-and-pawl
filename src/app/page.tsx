@@ -15,7 +15,7 @@ export default async function Home() {
   return (
     <div className="home">
       <FitChecker title={words.homeTitle} text={words.homeText} />
-      <Assistant form="search" />
+      <Assistant form="home" />
       <section className="proof">
         <PartDrawing sku={example.sku} label={partName(words, example)} />
         <div><h2>{words.checkTitle}</h2><p>{words.checkText}</p><CheckTable checks={checks} words={words} atLeast={{}} /></div>

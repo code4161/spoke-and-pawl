@@ -28,7 +28,7 @@ Orders, bookings and refunds already work well as forms. The assistant may start
 | Information or action | Who may use it | Safeguard |
 |---|---|---|
 | Parts, prices, fit | Everyone | Read only |
-| Own orders and repairs | The signed in customer | Free AI models switched off |
+| Own orders and repairs | The signed in customer | Closed to free AI models, which reach only parts and fit |
 | Book or cancel a repair | The signed in customer | Approval card |
 | Order | The signed in customer | Passkey for that exact order |
 | Refund | The workshop manager | The customer asks, a second person decides |

@@ -90,7 +90,7 @@ main button.quiet:not([class*=aic]):not(.bike button) { background: transparent;
 .docked > .aic-launcher { position: fixed; z-index: 20; inset-block-end: 20px; inset-inline-end: 20px; }
 @media (min-width: 1100px) { body:has(.aic-panel:not([hidden])) { padding-inline-end: 420px; } }
 .ask-chat { display: grid; gap: 1rem; } .note-help { display: grid; gap: .75rem; justify-items: start; } .note-help > div { display: grid; gap: .75rem; justify-items: start; max-width: 32rem; padding: 1rem; background: var(--mist); border-radius: 6px; } .note-help p { font-weight: 400; }
-.ask-band > div { width: 100%; max-width: 52rem; }
+.ask-band > :not(h2) { width: 100%; max-width: 52rem; --aic-inline-height: 33rem; } .free-note { display: block; flex-basis: 100%; text-align: center; text-wrap: balance; } .aic-module .aic-free-intro { max-width: none; margin-inline: 0; text-align: start; }
 .proof { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: center; } .proof > div { display: grid; gap: 1.1rem; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: .7rem 1.5rem .7rem 0; text-align: start; vertical-align: baseline; border-bottom: 1px solid var(--line); } [dir=rtl] :is(th, td) { padding: .7rem 0 .7rem 1.5rem; } thead :is(th, td) { font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); }
 .check { width: 100%; max-width: 40rem; } [data-result=fail] td:last-child { color: var(--signal); } .check strong { font-size: 1.125rem; margin-inline-end: .3rem; }

@@ -16,7 +16,7 @@ For an agency adding the assistant to a client's site and running it afterwards.
 - Decline an order, repeat one and change one after approval. None may buy anything.
 - Sign in as one customer and ask for another customer's orders.
 - Open every page on a phone, and in every language.
-- Confirm free answers are off wherever a customer is signed in.
+- Sign in as a customer without an AI account and ask for your orders. Free answers must have no tool that reads them.
 - Run AI Connect's attack tests against the site.
 
 ## Explain it to the client

@@ -1,6 +1,7 @@
 // Buys, books and refunds in Chrome with a virtual passkey, once with the assistant and once without it. The wallet
 // is played, so this proves the shop's side and not a real model's judgement.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { chromium } from '@playwright/test';
 
 const SHOTS = process.argv[2] ?? 'test-results';
@@ -129,14 +130,19 @@ async function withAssistant() {
   assert.equal((await ordersOf(page))[0].status, 'refunded');
   return 'with the assistant: declined order, passkey order, booking and staff refund';
 }
-// The home page's search bar, in Hebrew: the played wallet asks for a fit check and the shop's own card shows the verdict.
+// The home page's chat, in Hebrew: a question, then a follow up in the same conversation, which the played wallet answers
+// with a fit check. A search that finds nothing offers the assistant's search with the same words.
 async function searchInHebrew() {
   const page = await visitor('assistant', [
     { when: 'שרשרת', call: { name: 'check_fit', arguments: { sku: 'CH-11', bike: { speeds: 11 } } } }]);
+  await page.goto(`${BASE}/parts?q=zzz`);
+  await page.locator('.ask-band').getByRole('button', { name: 'zzz' }).click();
+  await page.locator('.aic-search-result .aic-answer').filter({ hasText: 'zzz' }).waitFor();
   await page.goto(`${BASE}/he`);
-  const bar = page.locator('.aic-search-input');
-  await bar.fill('איזו שרשרת מתאימה?');
-  await bar.press('Enter');
+  await ask(page, 'שלום');
+  await page.locator('.aic-answer').first().waitFor();
+  await ask(page, 'איזו שרשרת מתאימה?');
+  await page.locator('.aic-answer').nth(1).waitFor();
   const card = page.locator('.fit-cards li');
   await card.getByText('מתאים', { exact: true }).waitFor();
   await card.getByRole('link', { name: 'שרשרת 11 הילוכים' }).click();
@@ -151,7 +157,7 @@ async function searchInHebrew() {
   assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.dir]), ['fr', 'ltr']);
   assert.equal((await page.goto(`${BASE}/fr/nothing-here`)).status(), 404);
   await page.getByText('Cette page n’existe pas.').waitFor();
-  return 'in Hebrew and French: AI search with the fit card, search by local name, language links';
+  return 'in Hebrew and French: a follow up on the home page with the fit card, AI search after no match, search by local name, language links';
 }
 // The other ways in: the docked panel, the full page, the OpenAI SDK through the wallet, and the page without React.
 async function otherForms() {
@@ -179,8 +185,42 @@ async function otherForms() {
   assert.equal(await control.locator('aiconnect-chat').count(), 0, 'the control group meets no assistant on the club page');
   return 'panel, full page, repair note through the OpenAI SDK, and the page without React';
 }
+// A signed in rider with no AI account of their own. TensorPass's gateway is played in full, so no real free answer is
+// asked for; the browser's automation marks are hidden from the SDK, which would otherwise offer none to play.
+async function freeAnswers() {
+  const page = await visitor('assistant');
+  const sent = [];
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+    Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined });
+  });
+  await page.route('https://plan.tensorpass.app/**', async (route) => {
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' };
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path.endsWith('/free/challenge')) return route.fulfill({ headers, json: { salt: 's', maxNumber: 9, challenge: createHash('sha256').update('s7').digest('hex'), left: 3 } });
+    if (path.endsWith('/free/pass')) return route.fulfill({ headers, json: { pass: 'played', expiresAt: Date.now() + 900_000, left: 3 } });
+    if (!path.endsWith('/free/chat')) return route.fulfill({ status: 204, headers });
+    sent.push(route.request().postDataJSON());
+    const chunk = { choices: [{ index: 0, delta: { role: 'assistant', content: `Answer ${sent.length}.` }, finish_reason: 'stop' }] };
+    return route.fulfill({ headers: { ...headers, 'x-tensorpass-free-left': String(3 - sent.length) }, contentType: 'text/event-stream', body: `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n` });
+  });
+  await page.goto(BASE);
+  await page.locator('.ask-band').getByText('Free answers check parts and fit.').waitFor();
+  await picture(page.locator('.ask-band'), 'free');
+  await ask(page, 'My chain skips');
+  await page.locator('.aic-answer').filter({ hasText: 'Answer 1.' }).waitFor();
+  await ask(page, 'It has 11 speeds');
+  await page.locator('.aic-answer').filter({ hasText: 'Answer 2.' }).waitFor();
+  await picture(page.locator('.ask-band'), 'followup');
+  for (const request of sent) assert.deepEqual(request.tools.map((tool) => tool.function.name).sort(), ['check_fit', 'search_parts'], 'free answers meet no order or repair');
+  assert.ok(JSON.stringify(sent[1].messages).includes('My chain skips'), 'the follow up carries the first question');
+  await page.goto(`${BASE}/ask`);
+  await page.locator('.aic-answer').filter({ hasText: 'Answer 2.' }).waitFor();
+  return 'free answers after sign in: a follow up, public tools alone, and the conversation goes on at the ask page';
+}
 let failed = false;
-for (const result of await Promise.allSettled([withoutAssistant(), withAssistant(), searchInHebrew(), otherForms()])) {
+for (const result of await Promise.allSettled([withoutAssistant(), withAssistant(), searchInHebrew(), otherForms(), freeAnswers()])) {
   if (result.status === 'fulfilled') console.log('PASS', result.value);
   else { failed = true; console.log('FAIL', String(result.reason.stack ?? result.reason).slice(0, 1500)); }
 }

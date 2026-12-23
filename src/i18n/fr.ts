@@ -69,6 +69,7 @@ export const fr: Words = {
   useRefunds: 'Demandez ici. Le responsable de l’atelier décide sous un jour.',
   openHint: 'Votre appareil demande votre visage, votre doigt ou votre code.', noKey: 'Pas de clé sur cet appareil ?', haveKey: 'Vous avez déjà un compte ?',
   chat: {
+    freeNote: 'Les réponses gratuites vérifient les pièces et la compatibilité. Avec votre propre compte IA, l’assistant peut aussi commander, réserver et retrouver vos réparations.',
     inlineTitle: 'Une question sur la compatibilité', popupTitle: 'L’établi', launcher: 'Vérifier une pièce',
     placeholder: 'Qu’est-ce qui a cassé ?',
     suggestions: ['Une cassette 11 vitesses ira-t-elle sur ma roue ?', 'Ma chaîne saute. Que dois-je vérifier ?', 'Quel pneu va dans mon cadre ?'],

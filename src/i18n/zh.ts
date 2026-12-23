@@ -69,6 +69,7 @@ export const zh: Words = {
   useRefunds: '在这里申请。维修间经理会在一天内决定。',
   openHint: '设备会请您用面容、指纹或 PIN 确认。', noKey: '这台设备上没有钥匙？', haveKey: '已经有账户？',
   chat: {
+    freeNote: '免费回答可查询零件和适配。连接您自己的 AI 账户后，助手还能下单、预约并查看您的维修。',
     inlineTitle: '询问是否适配', popupTitle: '维修台', launcher: '检查零件',
     placeholder: '哪里坏了？',
     suggestions: ['11 速飞轮适合我的车轮吗？', '我的链条会跳齿，该检查什么？', '哪种轮胎适合我的车架？'],

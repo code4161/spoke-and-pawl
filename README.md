@@ -35,16 +35,16 @@ Three decisions shape the code:
 
 | Feature | Where |
 |---|---|
-| Inline chat, photo upload, dictation | Ask page and each part's page |
+| Inline chat, photo upload, dictation | Home page, ask page and each part's page |
 | Full page chat | Ask page |
 | Side panel | Workshop and account pages |
-| Search | Home page |
+| Search | Parts list, when a search finds nothing |
 | Popup | Parts list and results page |
-| MCP tools | Eight on the shop's address, two public ones for search and partner sites |
+| MCP tools | Eight on the shop's address, two public ones for search, free answers and partner sites |
 | Approval, passkey, second person | Bookings, orders, refunds |
 | Approval details | The card shows the part, price and time from the shop's records |
 | Guards | Every chat, with a narrower policy where it only reads |
-| Free answers | Visitors who are not signed in to the shop |
+| Free answers | Every rider without an AI account connected, on the two public tools alone |
 | Existing AI SDKs | The OpenAI SDK rewrites a repair note on the rider's own AI |
 | Web Components | The club page |
 | Discovery | A server card and an AI catalog, so AI apps can find the shop |

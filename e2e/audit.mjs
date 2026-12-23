@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 
 const BASE = process.env.SHOP_URL ?? 'http://localhost:4610', SHOTS = process.argv[2] ?? 'test-results';
 mkdirSync(SHOTS, { recursive: true });
-const PAGES = ['/', '/parts', '/parts/CS-HG11R', '/ask', '/workshop', '/account', '/staff', '/results', '/club'];
+const PAGES = ['/', '/parts', '/parts?q=zzz', '/parts/CS-HG11R', '/ask', '/workshop', '/account', '/staff', '/results', '/club'];
 const LANGUAGES = { en: 'ltr', fr: 'ltr', he: 'rtl', ar: 'rtl', zh: 'ltr' };
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36';
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -92,7 +92,7 @@ async function audit(size, viewport, language) {
     await page.keyboard.press('Tab');
     const ring = await page.evaluate(() => { const style = getComputedStyle(document.activeElement); return style.outlineStyle !== 'none' || style.boxShadow !== 'none'; });
     if (!ring) fault('no visible keyboard focus');
-    await page.screenshot({ path: `${SHOTS}/${size}${path.replaceAll('/', '_')}.png` });
+    await page.screenshot({ path: `${SHOTS}/${size}${path.replaceAll(/[/?=]/g, '_')}.png` });
     await page.close();
   }));
   await context.close();

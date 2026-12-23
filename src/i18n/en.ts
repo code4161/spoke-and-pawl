@@ -71,6 +71,7 @@ export const en = {
   useRefunds: 'Ask here. The workshop manager decides within a day.',
   openHint: 'Your device asks for your face, finger or PIN.', noKey: 'No key on this device?', haveKey: 'Already have an account?',
   chat: {
+    freeNote: 'Free answers check parts and fit. Connect your own AI account and the assistant can also order, book and look up your repairs.',
     inlineTitle: 'Ask about the fit', popupTitle: 'Workshop bench', launcher: 'Check a part',
     placeholder: 'What broke?',
     suggestions: ['Will an 11-speed cassette fit my wheel?', 'My chain skips. What should I check?', 'Which tyre fits my frame?'],

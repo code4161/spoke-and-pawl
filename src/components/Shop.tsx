@@ -1,7 +1,7 @@
 'use client';
 import { startAuthentication } from '@simplewebauthn/browser';
 import type { ApprovalPolicy, CosignTicket } from '@tensorpass/aiconnect';
-import { AiChatInline, AiChatPage, AiChatPanel, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
+import { AiChatInline, AiChatPage, AiChatPanel, AiChatPopup, AiConnectProvider, AiSearch, useAiConnect } from '@tensorpass/aiconnect-react';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -13,6 +13,7 @@ import { aiClient } from './aiClient.ts';
 import { chatPolicy, PUBLIC_MCP, publicGuards } from './chatPolicy.ts';
 import { PartDrawing } from './drawings.tsx';
 import { fitCards } from './FitCards.tsx';
+import { shopTools } from './shopTools.ts';
 import { LanguageProvider, useLanguage } from './Language.tsx';
 
 // The message is a code the page words in its language, see wordsOf.
@@ -86,13 +87,12 @@ export function Shop({ children, locale, words }: { children: ReactNode; locale:
     // ?preview=assistant always shows the assistant, for someone who came to look at it.
     const preview = new URLSearchParams(window.location.search).get('preview') === 'assistant';
     send<Visit>('/api/visit', preview ? { preview } : {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false }));
-    // The customer may have signed in or out in another tab, which decides who may answer in this one.
+    // The customer may have signed in or out in another tab.
     const again = () => { if (document.visibilityState === 'visible') send<Visit>('/api/visit', {}).then(setVisit, () => undefined); };
     document.addEventListener('visibilitychange', again);
     return () => document.removeEventListener('visibilitychange', again);
   }, []);
-  const signedIn = visit?.signedIn === true;
-  const client = useMemo(() => aiClient(signedIn), [signedIn]);
+  const client = useMemo(aiClient, []);
   return (
     <LanguageProvider locale={locale} words={words}>
       <AiConnectProvider client={client} locale={locale}>
@@ -103,21 +103,27 @@ export function Shop({ children, locale, words }: { children: ReactNode; locale:
 }
 
 const shared = {
-  system: chatPolicy.instructions, mcp: '/api/mcp', guards: chatPolicy, approval, attachments: {}, credit: true, renderToolResults: fitCards, approvalDetails: actionDetails,
+  system: chatPolicy.instructions, guards: chatPolicy, approval, attachments: {}, credit: true, renderToolResults: fitCards, approvalDetails: actionDetails,
 };
 
 // The control group sees the shop without the assistant, which is what the comparison measures.
-export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search' | 'page'; about?: string }) {
+export function Assistant({ form, about, looked }: { form: 'popup' | 'inline' | 'home' | 'search' | 'page'; about?: string; looked?: string }) {
   const visit = useVisit();
+  const { client, state } = useAiConnect();
+  const tools = useMemo(() => shopTools(client), [client]);
   const { path } = splitPath(usePathname());
   const { words } = useLanguage();
   if (visit?.arm !== 'assistant') return null;
   // A page with a chat of its own shows no second one.
   if (form === 'popup' && (path === '/' || path === '/ask' || path.startsWith('/parts/') || path === '/staff')) return null;
-  const worded = { ...shared, toolLabels: words.tools, placeholder: words.chat.placeholder, suggestions: words.chat.suggestions };
+  const free = state.status === 'noWallet' && state.free !== undefined;
+  const worded = { ...shared, tools, footer: free ? <span className="free-note">{words.chat.freeNote}</span> : undefined, toolLabels: words.tools, placeholder: words.chat.placeholder, suggestions: words.chat.suggestions };
   const props = about ? { ...worded, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : worded;
   const asked = () => track('question_sent');
-  if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} mcp={PUBLIC_MCP} guards={publicGuards} /></section>;
+  if (form === 'home') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiChatInline {...props} title={words.chat.inlineTitle} /></section>;
+  // One question and one answer, for a rider whose words matched nothing in the list. The chat beside it takes the rest.
+  if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2>
+    <AiSearch {...props} tools={undefined} mcp={PUBLIC_MCP} guards={publicGuards} footer={undefined} suggestions={looked ? [looked] : words.chat.suggestions} /></section>;
   if (form === 'page') return <div onSubmitCapture={asked}><AiChatPage {...props} title={words.chat.inlineTitle} launcherLabel={words.fullScreen} /></div>;
   if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title={words.chat.inlineTitle} /></div>;
   // Beside the calendar and the orders the chat docks at the edge, so both stay in view. Elsewhere it floats.
