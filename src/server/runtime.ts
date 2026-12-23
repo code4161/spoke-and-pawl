@@ -57,8 +57,9 @@ async function start(): Promise<Runtime> {
   if (url) {
     db = pooled(url);
   } else {
-    mkdirSync('.data', { recursive: true });
-    const lite = new PGlite('.data/shop');
+    const directory = process.env.DATA_DIR || '.data/shop';
+    mkdirSync(directory, { recursive: true });
+    const lite = new PGlite(directory);
     await lite.exec(SCHEMA);
     db = lite as unknown as Database;
     await seed(db);
