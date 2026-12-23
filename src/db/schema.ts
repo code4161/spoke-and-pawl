@@ -36,6 +36,7 @@ create table if not exists visitors (
   id text primary key, arm text not null check (arm in ('assistant', 'control')),
   first_seen timestamptz not null default now()
 );
+alter table visitors add column if not exists previewed boolean not null default false;
 create table if not exists events (
   visitor_id text not null references visitors(id), kind text not null, ref text not null default '',
   created_at timestamptz not null default now(), primary key (visitor_id, kind, ref)

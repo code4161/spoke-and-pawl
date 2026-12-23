@@ -83,7 +83,9 @@ const approval: ApprovalPolicy = {
 export function Shop({ children, locale, words }: { children: ReactNode; locale: Locale; words: Words }) {
   const [visit, setVisit] = useState<Visit | null>(null);
   useEffect(() => {
-    send<Visit>('/api/visit', {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false }));
+    // ?preview=assistant always shows the assistant, for someone who came to look at it.
+    const preview = new URLSearchParams(window.location.search).get('preview') === 'assistant';
+    send<Visit>('/api/visit', preview ? { preview } : {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false }));
     // The customer may have signed in or out in another tab, which decides who may answer in this one.
     const again = () => { if (document.visibilityState === 'visible') send<Visit>('/api/visit', {}).then(setVisit, () => undefined); };
     document.addEventListener('visibilitychange', again);

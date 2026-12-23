@@ -20,7 +20,14 @@ export function armOf(visitorId: string, key: Buffer, controlShare = 0.2): Arm {
 export async function assign(db: Queryable, visitorId: string, key: Buffer, controlShare?: number): Promise<Arm> {
   const arm = armOf(visitorId, key, controlShare);
   return (await db.query<{ arm: Arm }>(`insert into visitors (id, arm) values ($1, $2)
-    on conflict (id) do update set id = excluded.id returning arm`, [visitorId, arm])).rows[0]!.arm;
+    on conflict (id) do update set id = excluded.id
+    returning case when previewed then 'assistant' else arm end as arm`, [visitorId, arm])).rows[0]!.arm;
+}
+
+// A visitor who asked to see the assistant did not come by chance, so the comparison leaves them out for good.
+export async function preview(db: Queryable, visitorId: string): Promise<void> {
+  await db.query(`insert into visitors (id, arm, previewed) values ($1, 'assistant', true)
+    on conflict (id) do update set previewed = true`, [visitorId]);
 }
 
 export async function record(db: Queryable, visitorId: string, kind: EventKind, ref = ''): Promise<void> {
@@ -64,7 +71,7 @@ export type Reading =
 export async function results(db: Queryable, planned = PLANNED, now = new Date()): Promise<Reading> {
   const { rows: [enrolled] } = await db.query<{ seen: number; done: boolean | null }>(
     `select count(*)::int as seen, max(first_seen) <= $2::timestamptz - make_interval(days => $3) as done
-     from (select first_seen from visitors order by first_seen, id limit $1) planned`,
+     from (select first_seen from visitors where not previewed order by first_seen, id limit $1) planned`,
     [planned, now.toISOString(), FOLLOW_DAYS]);
   const seen = enrolled!.seen;
   if (seen < planned) return { state: 'collecting', seen };
@@ -73,7 +80,7 @@ export async function results(db: Queryable, planned = PLANNED, now = new Date()
     `select v.arm, count(*)::int as visitors, count(*) filter (where exists (
         select 1 from events e where e.visitor_id = v.id and e.kind in ('order_placed', 'booking_made')
           and e.created_at <= v.first_seen + make_interval(days => $2)))::int as converted
-     from (select id, arm, first_seen from visitors order by first_seen, id limit $1) v group by v.arm`,
+     from (select id, arm, first_seen from visitors where not previewed order by first_seen, id limit $1) v group by v.arm`,
     [planned, FOLLOW_DAYS]);
   const of = (arm: Arm): ArmResult => {
     const row = rows.find((entry) => entry.arm === arm);

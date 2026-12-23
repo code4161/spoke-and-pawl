@@ -8,7 +8,7 @@ import { confirmedOrder } from '../domain/confirmedOrder.ts';
 import { checkFit } from '../domain/fit.ts';
 import type { Bike } from '../domain/fit.ts';
 import { OrderError, ordersOf } from '../domain/orders.ts';
-import { assign, isBot, record } from '../domain/measurement.ts';
+import { assign, isBot, record, preview } from '../domain/measurement.ts';
 import { decideRefund, refundState, RefundError, requestRefund, withdrawRefund } from '../domain/refunds.ts';
 import type { ErrorCode } from '../i18n/messages.ts';
 import { bike, shopServer } from '../mcp/shopServer.ts';
@@ -78,6 +78,7 @@ export async function serveVisit(request: Request, run: Runtime): Promise<Respon
   const limit = await takeRequest(run.db, `visit:${addressOf(request)}`, 60);
   if (!limit.ok) return refuse(429, 'too_many_requests', { 'Retry-After': String(limit.retryAfterSeconds) });
   const session = sessionOf(request, run) ?? fresh(crypto.randomUUID(), 'visitor');
+  if (await bodyOf(request) === '{"preview":true}') await preview(run.db, session.visitor);
   const arm = await assign(run.db, session.visitor, run.armKey, run.controlShare);
   return Response.json({ arm, signedIn: session.role === 'customer', staff: session.role === 'staff' }, { headers: { 'Set-Cookie': cookieFor(session, run) } });
 }

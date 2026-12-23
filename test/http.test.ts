@@ -196,3 +196,15 @@ test('the price on an approval card is the shop\'s own', async () => {
   assert.equal((await quote({ sku: 'NONE', quantity: 1 })).status, 404);
   assert.notEqual((await quote({ sku: 'CH-12', quantity: 0 })).status, 200);
 });
+
+test('the preview link always shows the assistant and leaves the comparison', async () => {
+  const everyone = { ...run, controlShare: 1 };
+  const counted = async () => (await run.db.query<{ n: number }>('select count(*)::int as n from visitors where not previewed')).rows[0]!.n;
+  const first = await serveVisit(post('/api/visit', {}, { 'x-real-ip': '10.9.9.9' }), everyone);
+  const cookie = cookieOf(first), before = await counted();
+  assert.equal((await first.json()).arm, 'control');
+  const shown = await serveVisit(post('/api/visit', { preview: true }, { cookie, 'x-real-ip': '10.9.9.9' }), everyone);
+  assert.equal((await shown.json()).arm, 'assistant');
+  assert.equal(await counted(), before - 1);
+  assert.equal((await (await serveVisit(post('/api/visit', {}, { cookie, 'x-real-ip': '10.9.9.9' }), everyone)).json()).arm, 'assistant', 'and it stays');
+});

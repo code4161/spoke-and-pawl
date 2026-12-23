@@ -2,7 +2,7 @@
 
 A bike parts shop that answers one question before it sells anything: **will this part fit my bike?** Riders fill in a drawing of their bike, or ask an assistant that runs on their own AI account. The assistant is built with [AI Connect](https://github.com/tensorpass/aiconnect). The shop's own fit check decides the answer, with or without AI.
 
-Live demo: https://fit.harisankar.online. The shop is fictional. Nothing is sold or shipped.
+Live demo: [fit.harisankar.online](https://fit.harisankar.online/?preview=assistant). This link always shows the assistant. One visitor in five to the plain address does not get it, which is how its effect is measured. The shop is fictional. Nothing is sold or shipped.
 
 ![The home page: a bike drawing filled in with 11 speeds, a road freehub, 622 mm rims and 40 mm tyres](docs/images/home.png)
 
@@ -29,7 +29,7 @@ Three decisions shape the code:
 
 1. **The model talks, the shop decides.** Fit, price, stock and permission are worked out on the server. The model never states them on its own authority.
 2. **An order needs proof.** The rider's passkey signs one exact part and quantity. The server checks that signature again, and uses it once.
-3. **The effect is measured fairly.** One visitor in five sees the shop without the assistant. The [results page](https://fit.harisankar.online/results) compares orders and bookings once, on the first 2,000 visitors followed for 7 days.
+3. **The effect is measured fairly.** Two groups are drawn at random, and anyone who used the preview link is left out. The [results page](https://fit.harisankar.online/results) compares orders and bookings once, on the first 2,000 visitors followed for 7 days.
 
 ## AI Connect features and where they are used
 
@@ -64,6 +64,8 @@ For production, set every value listed in .env.example, then:
     npm run setup-db
     npm run build
     npm start
+
+The live demo runs on Vercel and Neon Postgres, both in Frankfurt.
 
 ## Check it
 
