@@ -1,11 +1,10 @@
 // A plain HTML page with no React and no build step, as a partner's site would have: a cycling club that sends its
 // members to the shop. One script adds the assistant. The page asks for the visitor's group first, so a visitor of the
 // group without the assistant meets none here either.
-import { chatPolicy } from '../components/chatPolicy.ts';
+import { chatPolicy, PUBLIC_MCP, publicGuards } from '../components/chatPolicy.ts';
 import { en } from '../i18n/en.ts';
 
 const attribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-const READ_ONLY = { ...chatPolicy, visibleTools: ['search_parts', 'check_fit'] };
 const SYSTEM = `${chatPolicy.instructions}\nThe rider is on the page of a cycling club. Orders and bookings happen in the shop at /parts and /workshop: send them there.`;
 
 export const clubPage = (nonce: string, siteKey: string) => `<!doctype html>
@@ -36,9 +35,9 @@ main > * { min-width: 0; } li { margin-bottom: .75rem; } a { color: #16325c; } :
 <section id="ask"></section>
 </main>
 <template id="chat"><h2>Something worn? Ask which part fits</h2>
-<aiconnect-chat variant="inline" mcp="/api/mcp" credit site-key="${attribute(siteKey)}" heading="Spoke &amp; Pawl"
+<aiconnect-chat variant="inline" mcp="${PUBLIC_MCP}" credit site-key="${attribute(siteKey)}" heading="Spoke &amp; Pawl"
  system="${attribute(SYSTEM)}" placeholder="${attribute(en.chat.placeholder)}" suggestions="${attribute(JSON.stringify(en.chat.suggestions))}"
- tool-labels="${attribute(JSON.stringify(en.tools))}" guards="${attribute(JSON.stringify(READ_ONLY))}"></aiconnect-chat></template>
+ tool-labels="${attribute(JSON.stringify(en.tools))}" guards="${attribute(JSON.stringify(publicGuards))}"></aiconnect-chat></template>
 <script nonce="${attribute(nonce)}">
 fetch('/api/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
   .then(function (answer) { return answer.json(); })

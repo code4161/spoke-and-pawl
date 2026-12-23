@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-const BASE = 'http://localhost:4610', SHOTS = process.argv[2] ?? 'test-results';
+const BASE = process.env.SHOP_URL ?? 'http://localhost:4610', SHOTS = process.argv[2] ?? 'test-results';
 mkdirSync(SHOTS, { recursive: true });
 const PAGES = ['/', '/parts', '/parts/CS-HG11R', '/ask', '/workshop', '/account', '/staff', '/results', '/club'];
 const LANGUAGES = { en: 'ltr', fr: 'ltr', he: 'rtl', ar: 'rtl', zh: 'ltr' };
@@ -29,6 +29,8 @@ async function audit(size, viewport, language) {
     page.on('response', (response) => { if (response.status() >= 400) fault(`${response.status()} ${response.url().slice(0, 120)}`); });
     page.on('pageerror', (error) => fault(`error ${error.message}`));
     await page.goto(BASE + path);
+    // The partner page's script comes after the page, and its warnings with it.
+    if (path === '/club') await page.locator('.aic-field-input').waitFor({ timeout: 15_000 });
     await page.waitForTimeout(2500);
     const seen = await page.evaluate(() => {
       const shown = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; };

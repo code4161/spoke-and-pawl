@@ -130,6 +130,15 @@ test('a passkey signs a customer up, in again, and confirms one exact order', as
     { ...call, _meta: { [APPROVAL_TOKEN_META]: token } }), { cookie }), run));
   assert.equal(placed.result.isError ?? false, false, JSON.stringify(placed));
 });
+test('the public address offers a signed in customer the two public tools alone', async () => {
+  const { cookie } = await customer();
+  const names = async (offer: 'account' | 'public') => (await answerOf(await serveMcp(post('/api/mcp', rpc('tools/list'), { cookie }), run, offer)))
+    .result.tools.map((tool: { name: string }) => tool.name).sort();
+  assert.equal((await names('account')).length, 8);
+  assert.deepEqual(await names('public'), ['check_fit', 'search_parts']);
+  const tried = await answerOf(await serveMcp(post('/api/mcp', rpc('tools/call', { name: 'list_my_orders', arguments: {} }), { cookie }), run, 'public'));
+  assert.ok(tried.error || tried.result.isError);
+});
 test('one customer\'s passkey cannot confirm for another', async () => {
   const ana = await customer(), ben = await customer();
   const call = { name: 'place_order', arguments: { sku: 'CH-12', quantity: 1 } };

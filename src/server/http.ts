@@ -53,7 +53,7 @@ async function bodyOf(request: Request): Promise<string | null> {
   }
 }
 
-export async function serveMcp(request: Request, run: Runtime): Promise<Response> {
+export async function serveMcp(request: Request, run: Runtime, offer: 'account' | 'public' = 'account'): Promise<Response> {
   if (request.method !== 'POST') return refuse(405, 'not_allowed', { Allow: 'POST' });
   const limit = await takeRequest(run.db, `mcp:${addressOf(request)}`, 60);
   if (!limit.ok) return refuse(429, 'too_many_requests', { 'Retry-After': String(limit.retryAfterSeconds) });
@@ -62,7 +62,7 @@ export async function serveMcp(request: Request, run: Runtime): Promise<Response
   if (request.headers.has('origin') && !own) return refuse(403, 'not_allowed');
   const body = await bodyOf(request);
   if (body === null) return refuse(413, 'bad_input');
-  const session = own ? sessionOf(request, run) : null;
+  const session = own && offer === 'account' ? sessionOf(request, run) : null;
   const server = shopServer({
     db: run.db, customerId: session?.role === 'customer' ? session.id : null, visitorId: session?.visitor ?? null, approvalKey: run.approvalKey,
     siteUrl: run.siteUrl });

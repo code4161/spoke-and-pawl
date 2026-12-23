@@ -1,15 +1,15 @@
 'use client';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { AiConnect } from '@tensorpass/aiconnect';
 import type { ApprovalPolicy, CosignTicket } from '@tensorpass/aiconnect';
 import { AiChatInline, AiChatPage, AiChatPanel, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
 import { usePathname } from 'next/navigation';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { priceOf, splitPath } from '@/i18n/locales.ts';
 import type { Locale } from '@/i18n/locales.ts';
 import type { ErrorCode, Words } from '@/i18n/messages.ts';
-import { chatPolicy, searchPolicy } from './chatPolicy.ts';
+import { aiClient } from './aiClient.ts';
+import { chatPolicy, PUBLIC_MCP, publicGuards } from './chatPolicy.ts';
 import { PartDrawing } from './drawings.tsx';
 import { fitCards } from './FitCards.tsx';
 import { LanguageProvider, useLanguage } from './Language.tsx';
@@ -80,10 +80,16 @@ const approval: ApprovalPolicy = {
 };
 
 export function Shop({ children, locale, words }: { children: ReactNode; locale: Locale; words: Words }) {
-  const [client] = useState(() => new AiConnect({
-    siteKey: process.env.NEXT_PUBLIC_TENSORPASS_SITE_KEY, signInCallback: '/aiconnect/callback' }));
   const [visit, setVisit] = useState<Visit | null>(null);
-  useEffect(() => { send<Visit>('/api/visit', {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false })); }, []);
+  useEffect(() => {
+    send<Visit>('/api/visit', {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false }));
+    // The customer may have signed in or out in another tab, which decides who may answer in this one.
+    const again = () => { if (document.visibilityState === 'visible') send<Visit>('/api/visit', {}).then(setVisit, () => undefined); };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, []);
+  const signedIn = visit?.signedIn === true;
+  const client = useMemo(() => aiClient(signedIn), [signedIn]);
   return (
     <LanguageProvider locale={locale} words={words}>
       <AiConnectProvider client={client} locale={locale}>
@@ -108,7 +114,7 @@ export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'
   const worded = { ...shared, toolLabels: words.tools, placeholder: words.chat.placeholder, suggestions: words.chat.suggestions };
   const props = about ? { ...worded, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : worded;
   const asked = () => track('question_sent');
-  if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} guards={searchPolicy} /></section>;
+  if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} mcp={PUBLIC_MCP} guards={publicGuards} /></section>;
   if (form === 'page') return <div onSubmitCapture={asked}><AiChatPage {...props} title={words.chat.inlineTitle} launcherLabel={words.fullScreen} /></div>;
   if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title={words.chat.inlineTitle} /></div>;
   // Beside the calendar and the orders the chat docks at the edge, so both stay in view. Elsewhere it floats.

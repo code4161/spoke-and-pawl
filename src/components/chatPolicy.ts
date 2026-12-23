@@ -14,5 +14,7 @@ export const chatPolicy = {
   visibleTools: ['search_parts', 'check_fit', 'list_my_orders', 'place_order', 'request_refund', 'book_repair', 'list_my_repairs', 'cancel_repair'],
   denyPatterns: ['\\bspent_tokens\\b', '\\brequest_key\\b', '\\brefund_requests\\b'],
 };
-// The search bar answers one question and forgets it, so it only reads.
-export const searchPolicy = { ...chatPolicy, visibleTools: ['search_parts', 'check_fit'] };
+// The search bar and partner pages only read. The guards decide what is shown and not what can be called, so these
+// connect to an address that offers the two public tools whoever is signed in.
+export const PUBLIC_MCP = '/api/mcp/public';
+export const publicGuards = { visibleTools: ['search_parts', 'check_fit'], denyPatterns: chatPolicy.denyPatterns };

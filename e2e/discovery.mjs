@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { discoverMcpServer, McpToolSource } from '@tensorpass/aiconnect';
 
-const origin = 'http://localhost:4610';
+const origin = process.env.SHOP_URL ?? 'http://localhost:4610';
 const page = await (await fetch(`${origin}/fr/parts`)).text();
 const link = /<link rel="mcp"[^>]* href="([^"]+)"/.exec(page)?.[1];
 assert.ok(link, 'the page names its server card');
