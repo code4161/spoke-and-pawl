@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { priceOf, splitPath } from '@/i18n/locales.ts';
 import type { Locale } from '@/i18n/locales.ts';
 import type { ErrorCode, Words } from '@/i18n/messages.ts';
+import { actionDetails } from './ActionDetails.tsx';
 import { aiClient } from './aiClient.ts';
 import { chatPolicy, PUBLIC_MCP, publicGuards } from './chatPolicy.ts';
 import { PartDrawing } from './drawings.tsx';
@@ -100,7 +101,7 @@ export function Shop({ children, locale, words }: { children: ReactNode; locale:
 }
 
 const shared = {
-  system: chatPolicy.instructions, mcp: '/api/mcp', guards: chatPolicy, approval, attachments: {}, credit: true, renderToolResults: fitCards,
+  system: chatPolicy.instructions, mcp: '/api/mcp', guards: chatPolicy, approval, attachments: {}, credit: true, renderToolResults: fitCards, approvalDetails: actionDetails,
 };
 
 // The control group sees the shop without the assistant, which is what the comparison measures.

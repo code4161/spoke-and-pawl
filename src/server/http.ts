@@ -3,7 +3,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simp
 import { ApprovalTokenError } from '@tensorpass/aiconnect/approval-token';
 import { z } from 'zod';
 import { book, BookingError, cancelBooking, openSlots, repairsOf } from '../domain/bookings.ts';
-import { searchParts } from '../domain/catalog.ts';
+import { partOf, searchParts } from '../domain/catalog.ts';
 import { confirmedOrder } from '../domain/confirmedOrder.ts';
 import { checkFit } from '../domain/fit.ts';
 import type { Bike } from '../domain/fit.ts';
@@ -207,6 +207,11 @@ const SHOP_STEPS: Record<string, Step> = {
       sku: item.sku, name: item.name, priceCents: item.price_cents, inStock: item.stock > 0,
       verdict: checkFit(item.rules, known).verdict }));
     return Response.json(found.filter((item) => item.verdict === 'fits'));
+  },
+  quote: async (body, _session, run) => {
+    const { sku, quantity } = part.parse(body.order);
+    const found = await partOf(run.db, sku);
+    return found ? Response.json({ sku, name: found.name, priceCents: found.price_cents, totalCents: found.price_cents * quantity }) : refuse(404, 'unknown_part');
   },
   order: async (body, session, run) => {
     if (session.role !== 'customer') return refuse(403, 'signed_out');

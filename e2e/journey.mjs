@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 
 const SHOTS = process.argv[2] ?? 'test-results';
-const picture = async (page, name) => { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/journey_${name}.png` }); };
+const picture = async (place, name) => { await place.scrollIntoViewIfNeeded(); await place.page().waitForTimeout(600); await place.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
 const BASE = process.env.SHOP_URL ?? 'http://localhost:4610';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36';
@@ -88,12 +88,17 @@ async function withAssistant() {
   await page.locator('.aic-answer').first().waitFor();
   assert.equal((await ordersOf(page)).length, 0, 'a declined order runs nothing');
   await ask(page, 'Buy two chains');
-  await picture(page, 'approval');
+  const order = page.locator('.aic-approval').last();
+  await order.getByText('12-speed chain').waitFor();
+  await order.getByText('€78.00').waitFor();
+  await picture(order, 'approval');
   await page.locator('.aic-approval').last().getByRole('button', { name: /passkey/i }).click();
   await page.locator('.aic-answer').nth(1).waitFor();
   const orders = await ordersOf(page);
   assert.deepEqual(orders.map((order) => [order.sku, order.quantity, order.total_cents]), [['CH-12', 2, 7800]]);
   await ask(page, 'Book it');
+  await page.locator('.aic-approval').last().getByText(/11:00/).waitFor();
+  await picture(page.locator('.aic-approval').last(), 'booking');
   await page.locator('.aic-approval').last().getByRole('button', { name: 'Approve', exact: true }).click();
   await page.locator('.aic-answer').nth(2).filter({ hasText: 'bench' }).waitFor();
   await page.goto(`${BASE}/account`);
@@ -119,8 +124,6 @@ async function searchInHebrew() {
   await bar.press('Enter');
   const card = page.locator('.fit-cards li');
   await card.getByText('מתאים', { exact: true }).waitFor();
-  await card.scrollIntoViewIfNeeded();
-  await picture(page, 'hebrew');
   await card.getByRole('link', { name: 'שרשרת 11 הילוכים' }).click();
   await page.waitForURL(`${BASE}/he/parts/CH-11`);
   await page.getByRole('heading', { level: 1, name: 'שרשרת 11 הילוכים' }).waitFor();
@@ -145,7 +148,6 @@ async function otherForms() {
   await page.getByRole('button', { name: 'Write it for the mechanic' }).click();
   await page.locator('.note-help [role=status]').getByText('crunch').waitFor();
   assert.equal(await field.inputValue(), 'it goes crunch when i pedal', 'the rider\'s words stay until they choose');
-  await picture(page, 'note');
   await page.getByRole('button', { name: 'Use this text' }).click();
   assert.match(await field.inputValue(), /^Result: /);
   await page.goto(`${BASE}/ask`);
@@ -156,7 +158,6 @@ async function otherForms() {
   await club.fill('My chain is worn');
   await club.press('Enter');
   await page.locator('aiconnect-chat .aic-answer').filter({ hasText: 'fits' }).first().waitFor();
-  await picture(page, 'club');
   const control = await visitor('control');
   await control.goto(`${BASE}/club`);
   await control.waitForTimeout(800);

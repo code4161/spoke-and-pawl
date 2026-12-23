@@ -6,7 +6,7 @@ import { APPROVAL_TOKEN_META } from '@tensorpass/aiconnect/approval-token';
 import type { Database } from '../src/db/database.ts';
 import { SCHEMA } from '../src/db/schema.ts';
 import { seed } from '../src/domain/catalog.ts';
-import { cookieFor, serveMcp, servePasskey, serveRefund, serveTrack, serveVisit, sessionOf } from '../src/server/http.ts';
+import { cookieFor, serveMcp, servePasskey, serveRefund, serveShop, serveTrack, serveVisit, sessionOf } from '../src/server/http.ts';
 import { shareOf } from '../src/server/runtime.ts';
 import type { Runtime } from '../src/server/runtime.ts';
 
@@ -186,4 +186,13 @@ test('the page cannot report an order it did not make', async () => {
   const kinds = (await run.db.query<{ kind: string }>('select kind from events where visitor_id = $1',
     [sessionOf(post('/', {}, { cookie }), run)!.visitor])).rows.map((row) => row.kind);
   assert.deepEqual(kinds, ['chat_opened']);
+});
+
+test('the price on an approval card is the shop\'s own', async () => {
+  const { cookie } = await customer();
+  const quote = (order: object) => serveShop(post('/api/shop/quote', { order }, { cookie }), 'quote', run);
+  assert.deepEqual(await (await quote({ sku: 'CH-12', quantity: 2 })).json(),
+    { sku: 'CH-12', name: '12-speed chain', priceCents: 3900, totalCents: 7800 });
+  assert.equal((await quote({ sku: 'NONE', quantity: 1 })).status, 404);
+  assert.notEqual((await quote({ sku: 'CH-12', quantity: 0 })).status, 200);
 });
