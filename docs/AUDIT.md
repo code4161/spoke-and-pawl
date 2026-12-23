@@ -39,7 +39,7 @@ Measured on 23 December 2026 in Chrome at phone size, with a slowed connection a
 
 | Page | Scripts sent | Main content shown |
 |---|---|---|
-| Home page, with or without the assistant | 272 KB | 0.7 s |
+| Home page, with or without the assistant | 274 KB | 0.8 s |
 | Partner page without the assistant | 0 KB | 0.2 s |
 | Partner page with the assistant | 298 KB | 0.2 s |
 
