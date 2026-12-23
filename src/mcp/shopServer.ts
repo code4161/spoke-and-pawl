@@ -9,7 +9,7 @@ import { partOf, searchParts } from '../domain/catalog.ts';
 import type { Part } from '../domain/catalog.ts';
 import { checkFit, CHOICES, PROPERTIES } from '../domain/fit.ts';
 import type { Bike } from '../domain/fit.ts';
-import { book, BookingError, cancelBooking } from '../domain/bookings.ts';
+import { book, BookingError, cancelBooking, repairsOf } from '../domain/bookings.ts';
 import { record } from '../domain/measurement.ts';
 import { confirmedOrder } from '../domain/confirmedOrder.ts';
 import { OrderError, ordersOf } from '../domain/orders.ts';
@@ -124,9 +124,13 @@ export function shopServer({ db, customerId, visitorId, approvalKey, siteUrl }: 
     }
   });
 
+  server.registerTool('list_my_repairs', {
+    title: 'My repairs', description: 'List the signed in customer\'s coming repairs, soonest first, with the id cancel_repair needs.', annotations: READ,
+  }, async () => text(await repairsOf(db, customerId)));
+
   server.registerTool('cancel_repair', {
     title: 'Cancel a repair', description: 'Cancel one of the customer\'s own bookings, when they ask.',
-    inputSchema: { bookingId: z.string().uuid().describe('The booking\'s id, from book_repair.') },
+    inputSchema: { bookingId: z.string().uuid().describe('The booking\'s id, from book_repair or list_my_repairs.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, async (args) => (await cancelBooking(db, customerId, args.bookingId)
     ? text({ cancelled: true }) : refusal('No such booking.')));

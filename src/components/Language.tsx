@@ -19,7 +19,8 @@ export const LanguageProvider = ({ children, ...language }: Language & { childre
 
 // A link that stays in the page's language.
 export function To({ href, ...rest }: Omit<ComponentProps<typeof Link>, 'href'> & { href: string }) {
-  return <Link href={hrefOf(useLanguage().locale, href)} {...rest} />;
+  const { path } = splitPath(usePathname());
+  return <Link href={hrefOf(useLanguage().locale, href)} aria-current={path === href ? 'page' : undefined} {...rest} />;
 }
 
 // Plain links: a new language loads a new page, so its direction and the assistant's words change with it.
@@ -27,8 +28,8 @@ export function LanguageLinks() {
   const { locale, words } = useLanguage();
   const { path } = splitPath(usePathname());
   return (
-    <nav aria-label={words.languageNav} className="languages">{LOCALES.map((one) => (
+    <details className="languages"><summary aria-label={`${words.languageNav}: ${LANGUAGE_NAMES[locale]}`}>{LANGUAGE_NAMES[locale]}</summary><nav aria-label={words.languageNav}>{LOCALES.map((one) => (
       <a key={one} href={hrefOf(one, path)} lang={one} hrefLang={one} dir={directionOf(one)}
-        aria-current={one === locale ? 'true' : undefined}>{LANGUAGE_NAMES[one]}</a>))}</nav>
+        aria-current={one === locale ? 'true' : undefined}>{LANGUAGE_NAMES[one]}</a>))}</nav></details>
   );
 }

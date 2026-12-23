@@ -2,7 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { ApprovalTokenError } from '@tensorpass/aiconnect/approval-token';
 import { z } from 'zod';
-import { book, BookingError } from '../domain/bookings.ts';
+import { book, BookingError, cancelBooking, openSlots, repairsOf } from '../domain/bookings.ts';
 import { searchParts } from '../domain/catalog.ts';
 import { confirmedOrder } from '../domain/confirmedOrder.ts';
 import { checkFit } from '../domain/fit.ts';
@@ -216,6 +216,14 @@ const SHOP_STEPS: Record<string, Step> = {
   },
   orders: async (_body, session, run) =>
     Response.json(session.role === 'customer' ? await ordersOf(run.db, session.id) : []),
+  slots: async (_body, _session, run) => Response.json(await openSlots(run.db)),
+  repairs: async (_body, session, run) =>
+    Response.json(session.role === 'customer' ? await repairsOf(run.db, session.id) : []),
+  cancel: async (body, session, run) => {
+    const id = uuid(body.id);
+    if (session.role !== 'customer' || !id) return refuse(403, 'not_allowed');
+    return await cancelBooking(run.db, session.id, id) ? Response.json({ cancelled: true }) : refuse(409, 'not_waiting');
+  },
   book: async (body, session, run) => {
     if (session.role !== 'customer') return refuse(403, 'signed_out');
     const { slot, note } = repair.parse(body);

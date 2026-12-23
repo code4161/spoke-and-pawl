@@ -1,6 +1,7 @@
 'use client';
 import { PROPERTIES } from '@/domain/fit.ts';
 import type { Property } from '@/domain/fit.ts';
+import { MeasureDrawing } from './drawings.tsx';
 import { useLanguage } from './Language.tsx';
 import { Assistant, useVisit } from './Shop.tsx';
 
@@ -9,11 +10,11 @@ export function AskPage() {
   const arm = useVisit()?.arm;
   const { words } = useLanguage();
   return (
-    <>
-      {arm === 'assistant' ? <><p>{words.askText}</p><Assistant form="inline" /></> : null}
-      <h2>{words.measureTitle}</h2>
-      <dl>{(Object.keys(PROPERTIES) as Property[]).filter((name) => name !== 'padShape').map((name) => (
-        <div key={name}><dt>{words.labels[name]}</dt><dd>{words.measure[name]}</dd></div>))}</dl>
-    </>
+    <div className="duo">
+      {arm === 'assistant' ? <Assistant form="inline" /> : null}
+      <section><h2>{words.measureTitle}</h2>
+      <dl className="measures">{(Object.keys(PROPERTIES) as Property[]).filter((name) => name !== 'padShape').map((name) => (
+        <div key={name}><MeasureDrawing property={name} /><dt>{words.labels[name]}</dt><dd>{words.measure[name]}</dd></div>))}</dl></section>
+    </div>
   );
 }

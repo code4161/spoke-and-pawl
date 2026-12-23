@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { MeasureDrawing, PartDrawing } from '@/components/drawings.tsx';
 import { OrderForm } from '@/components/Forms.tsx';
 import { Assistant } from '@/components/Shop.tsx';
 import { partOf } from '@/domain/catalog.ts';
@@ -12,14 +13,21 @@ export default async function PartPage({ params }: { params: Promise<{ sku: stri
   const { locale, words } = await language();
   return (
     <>
-      <h1>{partName(words, part)}</h1>
-      <p className="price">{priceOf(locale, part.price_cents)} · {part.stock > 0 ? words.inStock : words.outOfStock}</p>
-      <OrderForm sku={part.sku} stock={part.stock > 0} />
-      <h2>{words.fitsWhen}</h2>
-      <ul>{part.rules.map((rule) => (
-        <li key={rule.property}>{words.labels[rule.property]}: <strong><bdi>{'oneOf' in rule ? rule.oneOf.join(' / ') : fill(words.orMore, { n: rule.atLeast })}</bdi></strong>. {words.measure[rule.property]}</li>))}
-      </ul>
-      <Assistant form="inline" about={`${part.name}, sku ${part.sku}`} />
+      <div className="product">
+        <PartDrawing sku={part.sku} label={partName(words, part)} />
+        <div>
+          <h1>{partName(words, part)}</h1>
+          <p className="price"><b>{priceOf(locale, part.price_cents)}</b> <span data-out={part.stock > 0 ? undefined : ''}>{part.stock > 0 ? words.inStock : words.outOfStock}</span></p>
+          <OrderForm sku={part.sku} stock={part.stock > 0} />
+        </div>
+      </div>
+      <div className="duo"><section><h2>{words.fitsWhen}</h2>
+        <dl className="measures">{part.rules.map((rule) => (
+          <div key={rule.property}><MeasureDrawing property={rule.property} />
+            <dt>{words.labels[rule.property]}: <bdi>{'oneOf' in rule ? rule.oneOf.join(' / ') : fill(words.orMore, { n: rule.atLeast })}</bdi></dt>
+            <dd>{words.measure[rule.property]}</dd></div>))}</dl>
+      </section>
+      <Assistant form="inline" about={`${part.name}, sku ${part.sku}`} /></div>
     </>
   );
 }

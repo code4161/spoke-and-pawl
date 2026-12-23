@@ -10,6 +10,7 @@ import { priceOf, splitPath } from '@/i18n/locales.ts';
 import type { Locale } from '@/i18n/locales.ts';
 import type { ErrorCode, Words } from '@/i18n/messages.ts';
 import { chatPolicy, searchPolicy } from './chatPolicy.ts';
+import { PartDrawing } from './drawings.tsx';
 import { fitCards } from './FitCards.tsx';
 import { LanguageProvider, useLanguage } from './Language.tsx';
 
@@ -107,7 +108,7 @@ export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'
   const worded = { ...shared, toolLabels: words.tools, placeholder: words.chat.placeholder, suggestions: words.chat.suggestions };
   const props = about ? { ...worded, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : worded;
   const asked = () => track('question_sent');
-  if (form === 'search') return <section onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} guards={searchPolicy} /></section>;
+  if (form === 'search') return <section className="ask-band" onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} guards={searchPolicy} /></section>;
   if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title={words.chat.inlineTitle} /></div>;
   return (
     <div onSubmitCapture={asked}>
@@ -129,7 +130,7 @@ export function PasskeyAccount() {
     }
   };
   if (!visit) return <p>{words.accountOpening}</p>;
-  if (visit.signedIn) return <p>{words.signedIn}</p>;
+  if (visit.signedIn) return <p className="signed-in">{words.signedIn}</p>;
   return (
     <div className="actions">
       <button type="button" disabled={busy} onClick={run(async () => {
@@ -168,9 +169,9 @@ export function StaffDesk() {
           <button type="submit">{words.openDesk}</button>
         </form>
       ) : items.length === 0 ? <p>{words.noneWaiting}</p> : (
-        <ul className="parts">{items.map((item) => (
+        <ul className="tickets">{items.map((item) => (
           <li key={item.id}>
-            <strong>{item.quantity} × {item.sku}, {priceOf(locale, item.total_cents)}</strong><p dir="auto">{item.reason}</p>
+            <PartDrawing sku={item.sku} /><span><strong>{item.quantity} × {item.sku}, {priceOf(locale, item.total_cents)}</strong><span dir="auto">{item.reason}</span></span>
             <div className="actions">
               <button type="button" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'approved' }))}>{words.refund}</button>
               <button type="button" className="quiet" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'refused' }))}>{words.refuse}</button>

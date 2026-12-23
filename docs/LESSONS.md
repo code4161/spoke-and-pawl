@@ -17,3 +17,5 @@ Each row is a fault met on an earlier project. The last column names the check t
 | Every translated page came out in English when the server was bound to 127.0.0.1 | Addresses are mapped in next.config.ts, not in the proxy | e2e/hosts.sh |
 | Arabic pages drew the cassette size 11-28 as 28-11 | Sizes, dates and signed numbers keep their own direction | test/i18n.test.ts and e2e/audit.mjs |
 | A lost database connection could end the server | The pool handles the loss and drops the connection | test/postgres.test.ts, losing the database connections |
+| The shop's own input and header styles reached into the assistant's search bar and drew a box inside a box | Page styles leave out the assistant's elements, which take their look from its tokens | seen in screenshots, no automatic check |
+| Customers could book a repair but could not see or cancel it without the assistant | Every booking is listed with a cancel button on the account page | test/server.test.ts, the calendar shows the benches left; e2e/journey.mjs |

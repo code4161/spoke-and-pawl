@@ -1,10 +1,15 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { CHOICES } from '@/domain/fit.ts';
 import { fill, partName, priceOf } from '@/i18n/locales.ts';
+import { BikeFigure } from './BikeFigure.tsx';
+import type { Known } from './BikeFigure.tsx';
+import { PartDrawing } from './drawings.tsx';
 import { To, useLanguage } from './Language.tsx';
-import { confirmCall, send, useVisit, wordsOf } from './Shop.tsx';
+import { PartCards } from './PartCards.tsx';
+import type { Shown } from './PartCards.tsx';
+import { confirmCall, send, ShopError, useVisit, wordsOf } from './Shop.tsx';
 
 function useSubmit(work: (form: FormData) => Promise<string>) {
   const { words } = useLanguage();
@@ -26,35 +31,45 @@ function NeedsAccount({ children }: { children: ReactNode }) {
   return visit.signedIn ? children : <p className="actions"><To href="/account">{words.needsAccount}</To></p>;
 }
 
-interface Fit { sku: string; name: string; priceCents: number; inStock: boolean }
-export function FitChecker() {
-  const { locale, words } = useLanguage();
+export function FitChecker({ title, text }: { title: string; text: string }) {
+  const { words } = useLanguage();
   const ready = useVisit() !== null;
-  const [fits, setFits] = useState<Fit[] | null>(null);
-  const { onSubmit, busy, note } = useSubmit(async (form) => {
-    const known: Record<string, string | number> = {};
-    for (const [name, value] of form) {
-      if (typeof value === 'string' && value) known[name] = name in CHOICES ? value : Number(value);
+  const form = useRef<HTMLFormElement>(null);
+  const [known, setKnown] = useState<Known>({});
+  const [active, setActive] = useState<string | null>(null);
+  const [fits, setFits] = useState<Shown[] | null>(null);
+  const { onSubmit, busy, note } = useSubmit(async (data) => {
+    const bike: Record<string, string | number> = {};
+    for (const [name, value] of data) {
+      if (typeof value === 'string' && value) bike[name] = name in CHOICES ? value : Number(value);
     }
-    if (Object.keys(known).length === 0) return words.fillOne;
-    const found = await send<Fit[]>('/api/shop/fit', { bike: known });
+    if (Object.keys(bike).length === 0) { setFits(null); return words.fillOne; }
+    const found = await send<Shown[]>('/api/shop/fit', { bike });
     setFits(found);
     return found.length === 0 ? words.noFit : fill(words.fitCount, { n: found.length });
   });
+  const pick = (property: string) => { (form.current?.elements.namedItem(property) as HTMLElement | null)?.focus(); };
+  const number = (name: 'speeds' | 'rimDiameterMm' | 'maxTyreMm', min: number, max: number, hint: string) => (
+    <label>{words.labels[name]}<input name={name} type="number" min={min} max={max} inputMode="numeric" placeholder={hint} /></label>);
+  const choice = (name: keyof typeof CHOICES) => (
+    <label>{words.labels[name]}<select name={name} defaultValue=""><option value="">{words.unsure}</option>{CHOICES[name].map((one) => <option key={one}>{one}</option>)}</select></label>);
   return (
-    <form className="checker" onSubmit={onSubmit}>
-      <div className="fields">
-        <label>{words.labels.speeds}<input name="speeds" type="number" min={1} max={14} inputMode="numeric" /></label>
-        {(Object.keys(CHOICES) as (keyof typeof CHOICES)[]).map((name) => (
-          <label key={name}>{words.labels[name]}<select name={name} defaultValue=""><option value="">{words.unsure}</option>{CHOICES[name].map((choice) => <option key={choice}>{choice}</option>)}</select></label>))}
-        <label>{words.labels.rimDiameterMm}<input name="rimDiameterMm" type="number" min={200} max={700} inputMode="numeric" /></label>
-        <label>{words.labels.maxTyreMm}<input name="maxTyreMm" type="number" min={15} max={130} inputMode="numeric" /></label>
+    <>
+      <div className="stage">
+        <div className="stage-words"><h1>{title}</h1><p>{text}</p><p className="hint">{words.heroHint}</p></div>
+        <BikeFigure known={known} active={active} onPick={pick} />
       </div>
-      <button type="submit" disabled={busy || !ready}>{words.showFits}</button>
-      {note}
-      {fits && fits.length > 0 ? <ul className="parts">{fits.map((item) => (
-        <li key={item.sku}><To href={`/parts/${item.sku}`}>{partName(words, item)}</To><span>{priceOf(locale, item.priceCents)}</span><span>{item.inStock ? words.inStock : words.outOfStock}</span></li>))}</ul> : null}
-    </form>
+      <form ref={form} className="spec" onSubmit={onSubmit}
+        onChange={(event) => { const data = new FormData(event.currentTarget); setKnown(Object.fromEntries([...data].map(([name, value]) => [name, String(value)]))); }}
+        onFocus={(event) => setActive((event.target as Element).getAttribute('name'))} onBlur={() => setActive(null)}>
+        <div className="fields">
+          {number('speeds', 1, 14, '11')}{choice('freehub')}{choice('bbShell')}{choice('brakeMount')}{number('rimDiameterMm', 200, 700, '622')}{number('maxTyreMm', 15, 130, '32')}
+        </div>
+        <button type="submit" disabled={busy || !ready}>{words.showFits}</button>
+        {note}
+      </form>
+      {fits && fits.length > 0 ? <PartCards parts={fits} /> : null}
+    </>
   );
 }
 
@@ -73,28 +88,68 @@ export function OrderForm({ sku, stock }: { sku: string; stock: boolean }) {
   </form></NeedsAccount>;
 }
 
+interface Slot { slot: string; free: number }
+// The hours are the server's own, so a full bench shows as taken before anyone tries it.
 export function BookingForm() {
-  const { words } = useLanguage();
+  const { locale, words } = useLanguage();
+  const ready = useVisit() !== null;
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [day, setDay] = useState('');
+  const [problem, setProblem] = useState('');
+  const load = useCallback(() => send<Slot[]>('/api/shop/slots', {}).then((all) => {
+    setSlots(all); setDay((current) => current || (all.find((one) => one.free > 0)?.slot.slice(0, 10) ?? ''));
+  }, (error: unknown) => setProblem(wordsOf(words, error))), [words]);
+  useEffect(() => { if (ready) void load(); }, [ready, load]);
   const { onSubmit, busy, note } = useSubmit(async (form) => {
-    const slot = `${String(form.get('day'))}T${String(form.get('hour'))}:00:00Z`;
-    await send('/api/shop/book', { slot, note: String(form.get('note') ?? '') });
-    return fill(words.booked, { day: String(form.get('day')), hour: String(form.get('hour')) });
+    const slot = String(form.get('slot') ?? '');
+    if (!slot) throw new ShopError('bad_slot');
+    await send('/api/shop/book', { slot, note: String(form.get('note') ?? '') }).finally(load);
+    return fill(words.booked, { day: slot.slice(0, 10), hour: slot.slice(11, 13) });
   });
-  return <NeedsAccount><form className="checker" onSubmit={onSubmit}>
-    <div className="fields">
-      <label>{words.day}<input name="day" type="date" required /></label>
-      <label>{words.start}<select name="hour">{[9, 10, 11, 12, 13, 14, 15, 16].map((hour) => <option key={hour} value={String(hour).padStart(2, '0')}>{hour}:00</option>)}</select></label>
-      <label>{words.repair}<input name="note" maxLength={300} /></label>
-    </div>
-    <button type="submit" disabled={busy}>{words.bookButton}</button>{note}
-  </form></NeedsAccount>;
+  const days = [...new Set(slots.map((one) => one.slot.slice(0, 10)))];
+  const name = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(date));
+  return <form className="booking" onSubmit={onSubmit}>
+    <fieldset><legend>{words.pickDay}</legend><div className="days">{days.map((date) => (
+      <label key={date}><input type="radio" name="day" value={date} checked={date === day} onChange={() => setDay(date)} />
+        <span><small>{name(date, { weekday: 'short' })}</small><b>{name(date, { day: 'numeric' })}</b><small>{name(date, { month: 'short' })}</small></span></label>))}</div></fieldset>
+    <fieldset><legend>{words.pickHour}</legend><div className="hours">{slots.filter((one) => one.slot.startsWith(day) && day).map((one) => (
+      <label key={one.slot}><input type="radio" name="slot" value={one.slot} disabled={one.free === 0} />
+        <span><b><bdi>{one.slot.slice(11, 16)}</bdi></b><small>{one.free === 0 ? words.benchFull : fill(words.benches, { n: one.free })}</small></span></label>))}</div></fieldset>
+    <NeedsAccount>
+      <label className="wide">{words.repair}<input name="note" maxLength={300} /></label>
+      <button type="submit" disabled={busy}>{words.bookButton}</button>
+    </NeedsAccount>{note}{problem ? <p role="alert">{problem}</p> : null}
+  </form>;
+}
+
+interface Repair { id: string; slot: string; note: string }
+export function Repairs() {
+  const { locale, words } = useLanguage();
+  const signedIn = useVisit()?.signedIn === true;
+  const [repairs, setRepairs] = useState<Repair[] | null>(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(() => send<Repair[]>('/api/shop/repairs', {}).then(setRepairs, (error: unknown) => setNote(wordsOf(words, error))), [words]);
+  useEffect(() => { if (signedIn) void load(); }, [signedIn, load]);
+  if (!signedIn) return null;
+  const cancel = async (id: string) => {
+    try { await send('/api/shop/cancel', { id }); setNote(words.cancelled); } catch (error) { setNote(wordsOf(words, error)); }
+    await load();
+  };
+  const when = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' });
+  return <section><h2>{words.repairs}</h2>{repairs === null ? <p className="waiting" /> : repairs.length === 0
+    ? <p className="empty"><span>{words.noRepairs}</span> <To href="/workshop">{words.workshop}</To></p>
+    : <ul className="tickets">{repairs.map((one) => (
+      <li key={one.id}><span><strong>{when.format(new Date(one.slot))}</strong><span dir="auto">{one.note}</span></span>
+        <button type="button" className="quiet" onClick={() => void cancel(one.id)}>{words.cancel}</button></li>))}</ul>}
+    {note ? <p role="status">{note}</p> : null}</section>;
 }
 
 interface Order { id: string; sku: string; quantity: number; total_cents: number; status: string }
 export function Orders() {
   const { locale, words } = useLanguage();
   const signedIn = useVisit()?.signedIn === true;
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[] | null>(null);
   const [note, setNote] = useState('');
   useEffect(() => { if (signedIn) send<Order[]>('/api/shop/orders', {}).then(setOrders, (error) => setNote(wordsOf(words, error))); }, [signedIn]);
   if (!signedIn) return null;
@@ -104,8 +159,8 @@ export function Orders() {
       setNote(words.refundWaits);
     } catch (error) { setNote(wordsOf(words, error)); }
   };
-  return <><h2>{words.orders}</h2>{orders.length === 0 ? <p>{words.noOrders}</p> : <ul className="parts">{orders.map((order) => (
-    <li key={order.id}><bdi>{order.quantity} × {order.sku}</bdi><span>{priceOf(locale, order.total_cents)}</span>
+  return <section><h2>{words.orders}</h2>{orders === null ? <p className="waiting" /> : orders.length === 0 ? <p className="empty"><span>{words.noOrders}</span> <To href="/parts">{words.browse}</To></p> : <ul className="tickets">{orders.map((order) => (
+    <li key={order.id}><PartDrawing sku={order.sku} /><span><strong>{partName(words, { sku: order.sku, name: order.sku })}</strong><bdi>{order.quantity} × {order.sku}</bdi></span><b>{priceOf(locale, order.total_cents)}</b>
       {order.status === 'placed' ? <button type="button" className="quiet" onClick={() => void refund(order.id)}>{words.refund}</button> : <span>{words.refunded}</span>}</li>))}</ul>}
-    {note ? <p role="status">{note}</p> : null}</>;
+    {note ? <p role="status">{note}</p> : null}</section>;
 }

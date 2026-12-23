@@ -20,4 +20,6 @@ export const priceOf = (locale: Locale, cents: number) =>
   new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
 export const fill = (words: string, values: Record<string, string | number>) =>
   words.replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
-export const partName = (words: Words, part: { sku: string; name: string }) => words.partNames[part.sku] ?? part.name;
+// A word joiner after the hyphen keeps a size such as 10-51 on one line.
+export const partName = (words: Words, part: { sku: string; name: string }) =>
+  (words.partNames[part.sku] ?? part.name).replace(/(\d)-(?=\d)/g, '$1-\u2060');

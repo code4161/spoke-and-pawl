@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import type { Database } from '../src/db/database.ts';
 import { SCHEMA } from '../src/db/schema.ts';
 import { seed } from '../src/domain/catalog.ts';
-import { book, cancelBooking, isOpenSlot } from '../src/domain/bookings.ts';
+import { book, cancelBooking, isOpenSlot, openSlots, repairsOf } from '../src/domain/bookings.ts';
 import { armOf, assign, compare, isBot, record, results } from '../src/domain/measurement.ts';
 import { ordersOf, placeOrder } from '../src/domain/orders.ts';
 import { decideRefund, refundState, requestRefund, withdrawRefund } from '../src/domain/refunds.ts';
@@ -57,6 +57,19 @@ test('two benches take two bookings, and a cancelled one frees its bench', async
   assert.equal(await cancelBooking(db, 'ben', first.id), false);
   assert.equal(await cancelBooking(db, 'ana', first.id), true);
   assert.equal((await book(db, 'cy', slot, '', now)).bench, 1);
+});
+test('the calendar shows the benches left, and a customer sees only their own repairs', async () => {
+  const now = new Date('2027-02-01T08:30:00Z'), slot = new Date('2027-02-01T09:00:00Z');
+  const free = async () => (await openSlots(db, now)).find((one) => one.slot === slot.toISOString())?.free;
+  assert.equal(await free(), 2);
+  const { id } = await book(db, 'gil', slot, 'wheel', now);
+  await book(db, 'hal', slot, 'chain', now);
+  assert.equal(await free(), 0);
+  assert.deepEqual(await repairsOf(db, 'gil', now), [{ id, slot: slot.toISOString(), note: 'wheel' }]);
+  await cancelBooking(db, 'gil', id);
+  assert.equal(await free(), 1);
+  assert.deepEqual(await repairsOf(db, 'gil', now), []);
+  assert.ok((await openSlots(db, now)).every((one) => isOpenSlot(new Date(one.slot), now)));
 });
 test('closed hours, Sundays, the past and broken dates are refused', () => {
   const now = new Date('2027-01-04T08:00:00Z');

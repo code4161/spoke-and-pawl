@@ -11,7 +11,7 @@ export const chatPolicy = {
     'Never invent a price, a size or a part. Prices are in euro cents: write them in euros.',
     'Brakes, steering and frames carry the rider: when a photo shows a crack or damage there, tell them to stop riding and book the workshop.',
   ].join('\n'),
-  visibleTools: ['search_parts', 'check_fit', 'list_my_orders', 'place_order', 'request_refund', 'book_repair', 'cancel_repair'],
+  visibleTools: ['search_parts', 'check_fit', 'list_my_orders', 'place_order', 'request_refund', 'book_repair', 'list_my_repairs', 'cancel_repair'],
   denyPatterns: ['\\bspent_tokens\\b', '\\brequest_key\\b', '\\brefund_requests\\b'],
 };
 // The search bar answers one question and forgets it, so it only reads.

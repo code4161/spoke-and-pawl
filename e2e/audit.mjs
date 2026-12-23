@@ -42,13 +42,24 @@ async function audit(size, viewport, language) {
         language: document.documentElement.lang, direction: getComputedStyle(document.body).direction,
         module: document.querySelector('.aic-module')?.getAttribute('dir') ?? null,
         // The size as drawn: its first digit must stand left of its last one.
-        flipped: [...document.querySelectorAll('h1, .parts a')].flatMap((element) => [...element.childNodes])
-          .filter((node) => node.nodeType === 3 && /\d+-\d+/.test(node.data)).filter((node) => {
-            const { index, 0: size } = /\d+-\d+/.exec(node.data);
+        flipped: [...document.querySelectorAll('h1, .cards strong')].flatMap((element) => [...element.childNodes])
+          .filter((node) => node.nodeType === 3 && /\d+-\u2060?\d+/.test(node.data)).filter((node) => {
+            const { index, 0: size } = /\d+-\u2060?\d+/.exec(node.data);
             const left = (at) => { const range = document.createRange(); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect(); };
             const first = left(index), last = left(index + size.length - 1);
             return Math.abs(first.top - last.top) < 4 && first.left > last.left;
           }).map((node) => node.data),
+        // The site's own text against the nearest solid colour behind it, by the WCAG formula.
+        faint: [...document.querySelectorAll('body *')].filter((element) => shown(element) && !element.closest('[class*="aic"], svg, option, :disabled, [type=radio]:disabled + span')
+          && [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim())).flatMap((element) => {
+          const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+          const light = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+          let behind = element;
+          while (behind && rgb(getComputedStyle(behind).backgroundColor)[3] === 0) behind = behind.parentElement;
+          const style = getComputedStyle(element), [a, b] = [light(rgb(style.color)), light(behind ? rgb(getComputedStyle(behind).backgroundColor) : [255, 255, 255])];
+          const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(style.fontSize);
+          return ratio < (size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5) ? [`${name(element)} ${ratio.toFixed(2)}`] : [];
+        }),
         headings: document.querySelectorAll('h1').length,
         unnamed: controls.filter((element) => !(element.textContent.trim() || element.getAttribute('aria-label') || element.title)).length,
       };
@@ -56,6 +67,7 @@ async function audit(size, viewport, language) {
     if (seen.language !== language || seen.direction !== LANGUAGES[language]) fault(`shown as ${seen.language}, ${seen.direction}`);
     if (seen.module && seen.module !== LANGUAGES[language]) fault(`the assistant reads ${seen.module}`);
     for (const item of seen.flipped) fault(`size drawn backwards: ${item}`);
+    for (const item of seen.faint) fault(`faint text ${item}`);
     if (seen.wide > 0) fault(`scrolls sideways by ${seen.wide}px`);
     if (seen.headings !== 1) fault(`${seen.headings} main headings`);
     if (seen.unnamed) fault(`${seen.unnamed} controls without a name`);

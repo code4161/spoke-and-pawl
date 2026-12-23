@@ -53,17 +53,24 @@ const nextOpenDay = (ahead) => { const day = new Date(Date.now() + ahead * 86_40
 async function withoutAssistant() {
   const page = await visitor('control');
   await page.goto(BASE);
-  await page.getByLabel('Speeds').fill('11');
+  await page.locator('.bike').getByRole('button', { name: 'Speeds' }).click();
+  await page.keyboard.type('11');
+  assert.equal(await page.locator('.bike .sprocket').count(), 11, 'the drawing shows the rider\'s own sprockets');
   await page.getByRole('button', { name: 'Show what fits' }).click();
-  await page.getByRole('link', { name: '11-speed chain' }).click();
+  await page.locator('.cards').getByRole('link', { name: '11-speed chain' }).click();
   await page.getByRole('button', { name: 'Order with your passkey' }).click();
   await page.getByText('Ordered. The total is €29.00.').waitFor();
   assert.equal(await page.locator('[class*="aic-"]').count(), 0, 'the control group sees no assistant');
   await page.goto(`${BASE}/workshop`);
-  await page.getByLabel('Day').fill(nextOpenDay(3));
+  await page.locator(`.days input[value="${nextOpenDay(3)}"]`).check({ force: true });
+  await page.locator('.hours label').filter({ hasText: '10:00' }).locator('input').check({ force: true });
   await page.getByRole('button', { name: 'Book the bench' }).click();
   await page.getByText('Booked for').waitFor();
-  return 'without the assistant: fit, order and booking';
+  await page.locator('.hours label').filter({ hasText: '10:00' }).getByText('1 free').waitFor();
+  await page.goto(`${BASE}/account`);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByText('No repairs booked.').waitFor();
+  return 'without the assistant: fit on the drawing, order, booking and its cancelling';
 }
 
 async function withAssistant() {
@@ -112,7 +119,8 @@ async function searchInHebrew() {
   await page.waitForURL(`${BASE}/he/parts/CH-11`);
   await page.getByRole('heading', { level: 1, name: 'שרשרת 11 הילוכים' }).waitFor();
   await page.goto(`${BASE}/he/parts?q=${encodeURIComponent('שרשרת')}`);
-  assert.equal(await page.locator('.parts li').count(), 2);
+  assert.equal(await page.locator('.cards li').count(), 2);
+  await page.locator('.languages summary').click();
   await page.getByRole('link', { name: 'Français' }).click();
   await page.waitForURL(`${BASE}/fr/parts`);
   await page.getByRole('heading', { name: 'Pièces' }).waitFor();

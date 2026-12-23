@@ -28,16 +28,21 @@ function Outcome({ comparison, locale, words }: { comparison: Comparison; locale
 
 export default async function Results() {
   const { locale, words } = await language();
-  const reading = await results((await runtime()).db);
+  const { db, controlShare } = await runtime();
+  const reading = await results(db);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' });
   const number = new Intl.NumberFormat(locale);
   const counts = { seen: number.format(reading.seen), planned: number.format(PLANNED), days: FOLLOW_DAYS };
   return (
     <>
-      <h1>{words.results}</h1>
-      <p>{words.resultsText}</p>
-      <p>{fill(words.resultsRule, counts)}</p>
+      <div className="title"><h1>{words.results}</h1><p>{words.resultsText}</p></div>
+      <div className="groups">
+        <div className="dots" aria-hidden="true">{Array.from({ length: 50 }, (_, i) => <i key={i} data-control={i < controlShare * 50 ? '' : undefined} />)}</div>
+        <ul><li>{words.withAssistant}: {percent.format(1 - controlShare)}</li><li data-control="">{words.withoutAssistant}: {percent.format(controlShare)}</li></ul>
+        <p>{fill(words.resultsRule, counts)}</p>
+      </div>
       {reading.state === 'ready' ? <Outcome comparison={reading.comparison} locale={locale} words={words} />
-        : <p><strong>{fill(reading.state === 'waiting' ? words.resultsWaiting : words.resultsCollecting, counts)}</strong></p>}
+        : <div className="progress"><progress max={PLANNED} value={reading.seen} aria-labelledby="seen" /><p id="seen"><strong>{fill(reading.state === 'waiting' ? words.resultsWaiting : words.resultsCollecting, counts)}</strong></p></div>}
       <p>{words.resultsPrivacy}</p>
     </>
   );
