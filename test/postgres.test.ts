@@ -107,8 +107,7 @@ test('the request limit and the measurement group hold across processes', { skip
   const key = randomBytes(32);
   const arms = await times(40, (i) => assign(db(i), 'one-visitor', key, i % 2));
   assert.equal(new Set(arms.map((one) => (one as PromiseFulfilledResult<string>).value)).size, 1);
-  const { assistant, control } = await results(db(0));
-  assert.equal(assistant.visitors + control.visitors, 1);
+  assert.deepEqual(await results(db(0)), { state: 'collecting', seen: 1 });
 });
 test('losing the database connections does not end the process', { skip }, async () => {
   const own = pooled(url!, 3);

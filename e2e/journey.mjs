@@ -7,8 +7,10 @@ const BASE = 'http://localhost:4610';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36';
 const browser = await chromium.launch({ channel: 'chrome' });
 
+let visitors = 0;
 async function visitor(arm, script) {
-  const context = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 900 },
+    extraHTTPHeaders: { 'x-real-ip': `198.51.100.${visitors += 1}` } });
   // Test pages send TensorPass no visits, which would count as real ones and meet its limit.
   await context.route('https://plan.tensorpass.app/**', (route) => route.fulfill({ status: 204 }));
   await context.route('**/api/visit', async (route) => {
@@ -96,8 +98,31 @@ async function withAssistant() {
   assert.equal((await ordersOf(page))[0].status, 'refunded');
   return 'with the assistant: declined order, passkey order, booking and staff refund';
 }
+// The home page's search bar, in Hebrew: the played wallet asks for a fit check and the shop's own card shows the verdict.
+async function searchInHebrew() {
+  const page = await visitor('assistant', [
+    { when: 'שרשרת', call: { name: 'check_fit', arguments: { sku: 'CH-11', bike: { speeds: 11 } } } }]);
+  await page.goto(`${BASE}/he`);
+  const bar = page.locator('.aic-search-input');
+  await bar.fill('איזו שרשרת מתאימה?');
+  await bar.press('Enter');
+  const card = page.locator('.fit-cards li');
+  await card.getByText('מתאים', { exact: true }).waitFor();
+  await card.getByRole('link', { name: 'שרשרת 11 הילוכים' }).click();
+  await page.waitForURL(`${BASE}/he/parts/CH-11`);
+  await page.getByRole('heading', { level: 1, name: 'שרשרת 11 הילוכים' }).waitFor();
+  await page.goto(`${BASE}/he/parts?q=${encodeURIComponent('שרשרת')}`);
+  assert.equal(await page.locator('.parts li').count(), 2);
+  await page.getByRole('link', { name: 'Français' }).click();
+  await page.waitForURL(`${BASE}/fr/parts`);
+  await page.getByRole('heading', { name: 'Pièces' }).waitFor();
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.dir]), ['fr', 'ltr']);
+  assert.equal((await page.goto(`${BASE}/fr/nothing-here`)).status(), 404);
+  await page.getByText('Cette page n’existe pas.').waitFor();
+  return 'in Hebrew and French: AI search with the fit card, search by local name, language links';
+}
 let failed = false;
-for (const result of await Promise.allSettled([withoutAssistant(), withAssistant()])) {
+for (const result of await Promise.allSettled([withoutAssistant(), withAssistant(), searchInHebrew()])) {
   if (result.status === 'fulfilled') console.log('PASS', result.value);
   else { failed = true; console.log('FAIL', String(result.reason.stack ?? result.reason).slice(0, 1500)); }
 }

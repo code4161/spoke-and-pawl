@@ -2,17 +2,35 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { AiConnect } from '@tensorpass/aiconnect';
 import type { ApprovalPolicy, CosignTicket } from '@tensorpass/aiconnect';
-import { AiChatInline, AiChatPopup, AiConnectProvider } from '@tensorpass/aiconnect-react';
+import { AiChatInline, AiChatPopup, AiConnectProvider, AiSearch } from '@tensorpass/aiconnect-react';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { chatPolicy, toolLabels } from './chatPolicy.ts';
+import { priceOf, splitPath } from '@/i18n/locales.ts';
+import type { Locale } from '@/i18n/locales.ts';
+import type { ErrorCode, Words } from '@/i18n/messages.ts';
+import { chatPolicy, searchPolicy } from './chatPolicy.ts';
+import { fitCards } from './FitCards.tsx';
+import { LanguageProvider, useLanguage } from './Language.tsx';
+
+// The message is a code the page words in its language, see wordsOf.
+export class ShopError extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.code = code; }
+}
+export function wordsOf(words: Words, error: unknown): string {
+  if (error instanceof ShopError) return words.errors[error.code as ErrorCode] ?? words.errors.failed;
+  // The browser's own name for a passkey prompt that was closed or timed out.
+  if (error instanceof Error && error.name === 'NotAllowedError') return words.errors.passkey_cancelled;
+  return words.errors.failed;
+}
 
 export async function send<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
-  const answer = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(answer.error ?? 'The shop did not answer.');
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal,
+  }).catch((error: unknown) => { throw signal?.aborted ? error : new ShopError('no_answer'); });
+  const answer = await response.json().catch(() => null) as (T & { error?: string }) | null;
+  if (!response.ok || answer === null) throw new ShopError(answer?.error ?? 'no_answer');
   return answer;
 }
 const track = (kind: string) => navigator.sendBeacon('/api/track', kind);
@@ -60,64 +78,68 @@ const approval: ApprovalPolicy = {
   async withdrawCosign(ticket) { await send('/api/refund/withdraw', { id: ticket.id }); },
 };
 
-export function Shop({ children }: { children: ReactNode }) {
+export function Shop({ children, locale, words }: { children: ReactNode; locale: Locale; words: Words }) {
   const [client] = useState(() => new AiConnect({
     siteKey: process.env.NEXT_PUBLIC_TENSORPASS_SITE_KEY, signInCallback: '/aiconnect/callback' }));
   const [visit, setVisit] = useState<Visit | null>(null);
   useEffect(() => { send<Visit>('/api/visit', {}).then(setVisit, () => setVisit({ arm: 'control', signedIn: false })); }, []);
   return (
-    <AiConnectProvider client={client} locale="en">
-      <VisitContext.Provider value={visit}>{children}</VisitContext.Provider>
-    </AiConnectProvider>
+    <LanguageProvider locale={locale} words={words}>
+      <AiConnectProvider client={client} locale={locale}>
+        <VisitContext.Provider value={visit}>{children}</VisitContext.Provider>
+      </AiConnectProvider>
+    </LanguageProvider>
   );
 }
 
 const shared = {
-  system: chatPolicy.instructions, mcp: '/api/mcp', guards: chatPolicy, toolLabels, approval, attachments: {}, credit: true,
-  placeholder: 'What broke, or what are you looking for?',
-  suggestions: ['Will an 11-speed cassette fit my wheel?', 'My chain skips. What should I check?', 'Which tyre fits my frame?'],
+  system: chatPolicy.instructions, mcp: '/api/mcp', guards: chatPolicy, approval, attachments: {}, credit: true, renderToolResults: fitCards,
 };
 
 // The control group sees the shop without the assistant, which is what the comparison measures.
-export function Assistant({ form, about }: { form: 'popup' | 'inline'; about?: string }) {
+export function Assistant({ form, about }: { form: 'popup' | 'inline' | 'search'; about?: string }) {
   const visit = useVisit();
-  const path = usePathname();
+  const { path } = splitPath(usePathname());
+  const { words } = useLanguage();
   if (visit?.arm !== 'assistant') return null;
   // A page with a chat of its own shows no second one.
-  if (form === 'popup' && (path === '/ask' || path.startsWith('/parts/') || path === '/staff')) return null;
-  const props = about ? { ...shared, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : shared;
+  if (form === 'popup' && (path === '/' || path === '/ask' || path.startsWith('/parts/') || path === '/staff')) return null;
+  const worded = { ...shared, toolLabels: words.tools, placeholder: words.chat.placeholder, suggestions: words.chat.suggestions };
+  const props = about ? { ...worded, system: `${shared.system}\nThe rider is looking at this part: ${about}` } : worded;
   const asked = () => track('question_sent');
-  if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title="Ask about the fit" /></div>;
+  if (form === 'search') return <section onSubmitCapture={asked}><h2>{words.homeAsk}</h2><AiSearch {...props} guards={searchPolicy} /></section>;
+  if (form === 'inline') return <div onSubmitCapture={asked}><AiChatInline {...props} title={words.chat.inlineTitle} /></div>;
   return (
     <div onSubmitCapture={asked}>
-      <AiChatPopup {...props} title="Workshop bench" launcherLabel="Check a part"
+      <AiChatPopup {...props} title={words.chat.popupTitle} launcherLabel={words.chat.launcher}
         onOpenChange={(open, { restored }) => { if (open && !restored) track('chat_opened'); }} />
     </div>
   );
 }
 
 export function PasskeyAccount() {
+  const { words } = useLanguage();
   const visit = useVisit();
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const run = (work: () => Promise<unknown>) => async () => {
     setBusy(true); setProblem('');
     try { await work(); window.location.reload(); } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'That did not work.'); setBusy(false);
+      setProblem(wordsOf(words, error)); setBusy(false);
     }
   };
-  if (!visit) return <p>Opening your account…</p>;
-  if (visit.signedIn) return <p>You are signed in. </p>;
+  if (!visit) return <p>{words.accountOpening}</p>;
+  if (visit.signedIn) return <p>{words.signedIn}</p>;
   return (
     <div className="actions">
       <button type="button" disabled={busy} onClick={run(async () => {
         const optionsJSON = await send<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/passkey/register-options', {});
         await send('/api/passkey/register', { response: await startRegistration({ optionsJSON }) });
-      })}>Create an account with a passkey</button>
+      })}>{words.createAccount}</button>
       <button type="button" className="quiet" disabled={busy} onClick={run(async () => {
         const optionsJSON = await send<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/api/passkey/sign-in-options', {});
         await send('/api/passkey/sign-in', { response: await startAuthentication({ optionsJSON }) });
-      })}>Sign in</button>
+      })}>{words.signIn}</button>
       {problem ? <p role="alert">{problem}</p> : null}
     </div>
   );
@@ -125,6 +147,7 @@ export function PasskeyAccount() {
 
 interface Waiting { id: string; reason: string; sku: string; quantity: number; total_cents: number }
 export function StaffDesk() {
+  const { locale, words } = useLanguage();
   const visit = useVisit();
   const [code, setCode] = useState('');
   const [items, setItems] = useState<Waiting[] | null>(null);
@@ -132,7 +155,7 @@ export function StaffDesk() {
   const attempt = async (work: () => Promise<unknown>) => {
     setProblem('');
     try { await work(); setItems(await send<Waiting[]>('/api/refund/waiting', {})); } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'That did not work.');
+      setProblem(wordsOf(words, error));
     }
   };
   const staff = visit?.staff === true;
@@ -141,16 +164,16 @@ export function StaffDesk() {
     <>
       {items === null ? (
         <form className="actions" onSubmit={(event) => { event.preventDefault(); void attempt(() => send('/api/refund/staff-sign-in', { code })); }}>
-          <label>Staff code <input type="password" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} /></label>
-          <button type="submit">Open the desk</button>
+          <label>{words.staffCode} <input type="password" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} /></label>
+          <button type="submit">{words.openDesk}</button>
         </form>
-      ) : items.length === 0 ? <p>No refund is waiting.</p> : (
+      ) : items.length === 0 ? <p>{words.noneWaiting}</p> : (
         <ul className="parts">{items.map((item) => (
           <li key={item.id}>
-            <strong>{item.quantity} × {item.sku}, €{(item.total_cents / 100).toFixed(2)}</strong><p>{item.reason}</p>
+            <strong>{item.quantity} × {item.sku}, {priceOf(locale, item.total_cents)}</strong><p dir="auto">{item.reason}</p>
             <div className="actions">
-              <button type="button" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'approved' }))}>Refund</button>
-              <button type="button" className="quiet" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'refused' }))}>Refuse</button>
+              <button type="button" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'approved' }))}>{words.refund}</button>
+              <button type="button" className="quiet" onClick={() => void attempt(() => send('/api/refund/decide', { id: item.id, decision: 'refused' }))}>{words.refuse}</button>
             </div>
           </li>))}
         </ul>)}

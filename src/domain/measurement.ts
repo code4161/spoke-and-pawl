@@ -31,9 +31,8 @@ export async function record(db: Queryable, visitorId: string, kind: EventKind, 
 export interface ArmResult { visitors: number; converted: number }
 export interface Comparison {
   assistant: ArmResult; control: ArmResult;
-  difference: number | null; low: number | null; high: number | null; readable: boolean;
+  difference: number | null; low: number | null; high: number | null;
 }
-const MIN_VISITORS = 100;
 
 function wilson({ visitors: n, converted: x }: ArmResult): [number, number] {
   const z = 1.96, p = x / n, centre = p + z * z / (2 * n);
@@ -44,24 +43,41 @@ function wilson({ visitors: n, converted: x }: ArmResult): [number, number] {
 // The difference in the share of visitors who ordered or booked, with Newcombe's 95 percent interval.
 export function compare(assistant: ArmResult, control: ArmResult): Comparison {
   if (assistant.visitors === 0 || control.visitors === 0) {
-    return { assistant, control, difference: null, low: null, high: null, readable: false };
+    return { assistant, control, difference: null, low: null, high: null };
   }
   const a = assistant.converted / assistant.visitors, c = control.converted / control.visitors;
   const [aLow, aHigh] = wilson(assistant), [cLow, cHigh] = wilson(control);
   return {
     assistant, control, difference: a - c,
     low: a - c - Math.hypot(a - aLow, cHigh - c), high: a - c + Math.hypot(aHigh - a, c - cLow),
-    readable: Math.min(assistant.visitors, control.visitors) >= MIN_VISITORS,
   };
 }
 
-export async function results(db: Queryable): Promise<Comparison> {
-  const { rows } = await db.query<ArmResult & { arm: Arm }>(`select v.arm, count(*)::int as visitors,
-      count(*) filter (where exists (select 1 from events e where e.visitor_id = v.id
-        and e.kind in ('order_placed', 'booking_made')))::int as converted from visitors v group by v.arm`);
+// Fixed before the first visitor. A comparison read again and again until it looks good finds a winner in pure chance,
+// so it is read once: on the first PLANNED visitors, each followed for the same number of days.
+export const PLANNED = 2000;
+export const FOLLOW_DAYS = 7;
+export type Reading =
+  | { state: 'collecting' | 'waiting'; seen: number }
+  | { state: 'ready'; seen: number; comparison: Comparison };
+
+export async function results(db: Queryable, planned = PLANNED, now = new Date()): Promise<Reading> {
+  const { rows: [enrolled] } = await db.query<{ seen: number; done: boolean | null }>(
+    `select count(*)::int as seen, max(first_seen) <= $2::timestamptz - make_interval(days => $3) as done
+     from (select first_seen from visitors order by first_seen, id limit $1) planned`,
+    [planned, now.toISOString(), FOLLOW_DAYS]);
+  const seen = enrolled!.seen;
+  if (seen < planned) return { state: 'collecting', seen };
+  if (!enrolled!.done) return { state: 'waiting', seen };
+  const { rows } = await db.query<ArmResult & { arm: Arm }>(
+    `select v.arm, count(*)::int as visitors, count(*) filter (where exists (
+        select 1 from events e where e.visitor_id = v.id and e.kind in ('order_placed', 'booking_made')
+          and e.created_at <= v.first_seen + make_interval(days => $2)))::int as converted
+     from (select id, arm, first_seen from visitors order by first_seen, id limit $1) v group by v.arm`,
+    [planned, FOLLOW_DAYS]);
   const of = (arm: Arm): ArmResult => {
     const row = rows.find((entry) => entry.arm === arm);
     return { visitors: row?.visitors ?? 0, converted: row?.converted ?? 0 };
   };
-  return compare(of('assistant'), of('control'));
+  return { state: 'ready', seen, comparison: compare(of('assistant'), of('control')) };
 }

@@ -2,30 +2,39 @@ import '@tensorpass/aiconnect-react/styles.css';
 import './shop.css';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { LanguageLinks, To } from '@/components/Language.tsx';
 import { Assistant, Shop } from '@/components/Shop.tsx';
+import { directionOf, hrefOf, LOCALES } from '@/i18n/locales.ts';
+import { language } from '@/i18n/server.ts';
 
-export const metadata: Metadata = {
-  title: 'Will this part fit my bike? | Spoke & Pawl',
-  description: 'Show your worn part, find out what fits your bike, then order it or book the workshop. A demonstration shop.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, words } = await language();
+  const path = (await headers()).get('x-path') ?? '/';
+  return {
+    metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:4610'),
+    title: words.metaTitle, description: words.metaDescription,
+    alternates: { canonical: hrefOf(locale, path), languages: Object.fromEntries(LOCALES.map((one) => [one, hrefOf(one, path)])) },
+  };
+}
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
+// Reading the headers also keeps every page out of the build, so each carries its own nonce.
 export default async function Layout({ children }: { children: ReactNode }) {
-  await headers(); // Each page carries its own nonce, so none is built ahead.
+  const { locale, words } = await language();
   return (
-    <html lang="en">
+    <html lang={locale} dir={directionOf(locale)}>
       <body>
-        <Shop>
-          <p className="notice">Demonstration shop. Nothing here is sold or shipped.</p>
+        <Shop locale={locale} words={words}>
+          <p className="notice">{words.notice}</p>
           <header>
-            <Link href="/" className="name">Spoke &amp; Pawl</Link>
-            <nav aria-label="Main">
-              <Link href="/parts">Parts</Link><Link href="/workshop">Workshop</Link><Link href="/account">Account</Link>
+            <To href="/" className="name">Spoke &amp; Pawl</To>
+            <nav aria-label={words.mainNav}>
+              <To href="/parts">{words.parts}</To><To href="/workshop">{words.workshop}</To><To href="/account">{words.account}</To>
             </nav>
           </header>
           <main>{children}</main>
+          <footer><LanguageLinks /><To href="/results">{words.results}</To></footer>
           <Assistant form="popup" />
         </Shop>
       </body>

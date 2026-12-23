@@ -1,3 +1,4 @@
 import { AskPage } from '@/components/AskPage.tsx';
+import { language } from '@/i18n/server.ts';
 
-export default function Ask() { return <><h1>Check a part</h1><AskPage /></>; }
+export default async function Ask() { return <><h1>{(await language()).words.askTitle}</h1><AskPage /></>; }

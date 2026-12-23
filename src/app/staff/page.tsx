@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { StaffDesk } from '@/components/Shop.tsx';
+import { language } from '@/i18n/server.ts';
 
-export const metadata: Metadata = { title: 'Refund desk', robots: { index: false } };
-export default function Staff() { return <><h1>Refund desk</h1><StaffDesk /></>; }
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await language()).words.staffTitle, robots: { index: false } };
+}
+export default async function Staff() { return <><h1>{(await language()).words.staffTitle}</h1><StaffDesk /></>; }

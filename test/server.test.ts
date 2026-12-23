@@ -75,9 +75,18 @@ test('results count people once and ignore strangers', async () => {
   await record(db, 'v2', 'order_placed', '2');
   await record(db, 'v2', 'booking_made', '3');
   await record(db, 'nobody', 'order_placed', '4');
-  const seen = await results(db);
-  assert.deepEqual([seen.assistant, seen.control], [{ visitors: 1, converted: 1 }, { visitors: 1, converted: 0 }]);
-  assert.equal(seen.readable, false);
+  const soon = new Date(Date.now() + 1000), later = new Date(Date.now() + 8 * 86_400_000);
+  assert.deepEqual(await results(db, 3, later), { state: 'collecting', seen: 2 });
+  assert.deepEqual(await results(db, 2, soon), { state: 'waiting', seen: 2 });
+  const read = await results(db, 2, later);
+  assert.ok(read.state === 'ready');
+  assert.deepEqual([read.comparison.assistant, read.comparison.control],
+    [{ visitors: 1, converted: 1 }, { visitors: 1, converted: 0 }]);
+  // Neither a later visitor nor an order after the followed days changes what was read.
+  await assign(db, 'v3', key, 1);
+  await record(db, 'v3', 'order_placed', '5');
+  await db.query(`insert into events (visitor_id, kind, ref, created_at) values ('v1', 'order_placed', '6', now() + interval '8 days')`);
+  assert.deepEqual(await results(db, 2, later), read);
 });
 test('the interval matches Newcombe\'s published example', () => {
   const seen = compare({ visitors: 70, converted: 56 }, { visitors: 80, converted: 48 });

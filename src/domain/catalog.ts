@@ -34,12 +34,18 @@ export async function seed(db: Queryable): Promise<void> {
 
 const COLUMNS = 'sku, name, price_cents, stock, rules';
 
-export async function searchParts(db: Queryable, query: string, inStock: boolean, limit: number): Promise<Part[]> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+// Letters without their accents or direction marks, so "chaine" finds "Chaîne". The database does the same to each name.
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f\u2066-\u2069]/g, '').toLowerCase();
+
+// `names` holds the names of the visitor's language by sku. A part is found by those, its English name or its sku.
+export async function searchParts(db: Queryable, query: string, inStock: boolean, limit: number,
+  names: Record<string, string> = {}): Promise<Part[]> {
+  const words = plain(query).split(/\s+/).filter(Boolean).slice(0, 8);
   return (await db.query<Part>(
     `select ${COLUMNS} from parts where (not $2 or stock > 0) and not exists (
-       select 1 from unnest($1::text[]) word where strpos(lower(name || ' ' || sku), word) = 0
-     ) order by name limit $3`, [words, inStock, limit])).rows;
+       select 1 from unnest($1::text[]) word where strpos(lower(regexp_replace(
+         normalize(name || ' ' || sku || ' ' || coalesce($4::jsonb ->> sku, ''), NFD), '[\\u0300-\\u036f\\u2066-\\u2069]', '', 'g')), word) = 0
+     ) order by name limit $3`, [words, inStock, limit, JSON.stringify(names)])).rows;
 }
 
 export async function partOf(db: Queryable, sku: string): Promise<Part | undefined> {

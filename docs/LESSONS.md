@@ -12,3 +12,8 @@ Each row is a fault met on an earlier project. The last column names the check t
 | Clickable elements had no pointer cursor or visible focus | Browser audit on desktop and phone before any handover | e2e/audit.mjs |
 | A sign in changed the visitor's id and could move them between the measured groups | The visitor id stays with the browser | test/http.test.ts, signing in keeps the browser's own arm |
 | The comparison group had no way to order or book, which would have decided the result in advance | Both groups can do everything, and only the assistant differs | e2e/journey.mjs, both journeys |
+| Reading a comparison again and again until it looks good made healthy cases fail or win by chance | The number of visitors is fixed first and the result is read once on them | test/server.test.ts, results count people once |
+| A stored language disagreed with the address and sent visitors in a loop | The address alone names the language | test/i18n.test.ts, the address alone names the language |
+| Every translated page came out in English when the server was bound to 127.0.0.1 | Addresses are mapped in next.config.ts, not in the proxy | e2e/hosts.sh |
+| Arabic pages drew the cassette size 11-28 as 28-11 | Sizes, dates and signed numbers keep their own direction | test/i18n.test.ts and e2e/audit.mjs |
+| A lost database connection could end the server | The pool handles the loss and drops the connection | test/postgres.test.ts, losing the database connections |

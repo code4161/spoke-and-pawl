@@ -1,11 +1,7 @@
 import { BookingForm } from '@/components/Forms.tsx';
+import { language } from '@/i18n/server.ts';
 
-export default function Workshop() {
-  return (
-    <>
-      <h1>Workshop</h1>
-      <p>Two benches, Monday to Saturday. Repairs start on the hour from 09:00 to 16:00 UTC.</p>
-      <BookingForm />
-    </>
-  );
+export default async function Workshop() {
+  const { words } = await language();
+  return <><h1>{words.workshop}</h1><p>{words.workshopText}</p><BookingForm /></>;
 }

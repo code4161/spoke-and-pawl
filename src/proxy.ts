@@ -1,6 +1,7 @@
 import { LOCAL_CONNECT_SOURCES } from '@tensorpass/aiconnect/local-connection';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { splitPath } from './i18n/locales.ts';
 
 // The policy limits where a script planted in a page could send the conversation.
 export function proxy(request: NextRequest) {
@@ -15,6 +16,11 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
   headers.set('content-security-policy', policy);
+  // /fr/parts is the page /parts in French. Set on every request, so a visitor's own header never decides it.
+  const { locale, path } = splitPath(request.nextUrl.pathname);
+  headers.set('x-locale', locale);
+  headers.set('x-path', path);
+  // next.config.ts maps the address to its page. A rewrite from here leaves the server when its host name differs.
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   response.headers.set('X-Content-Type-Options', 'nosniff');

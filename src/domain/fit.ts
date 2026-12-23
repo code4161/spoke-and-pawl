@@ -11,10 +11,6 @@ export const PROPERTIES = {
   maxTyreMm: 'Measure the narrowest gap in the frame, then take off 8 mm.',
 } as const;
 
-export const LABELS: Record<keyof typeof PROPERTIES, string> = {
-  speeds: 'Speeds', freehub: 'Freehub', bbShell: 'Frame shell', brakeMount: 'Brake mount', padShape: 'Pad shape',
-  rimDiameterMm: 'Rim diameter (mm)', maxTyreMm: 'Widest tyre the frame takes (mm)',
-};
 export const CHOICES = {
   freehub: ['HG 11-speed road', 'Micro Spline', 'XD', 'XDR'], bbShell: ['BSA', 'BB86', 'BB30', 'PF30', 'T47'],
   brakeMount: ['Flat mount', 'Post mount', 'IS'],
